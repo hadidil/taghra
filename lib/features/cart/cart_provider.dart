@@ -23,7 +23,10 @@ class Cart extends Notifier<List<CartItem>> {
   /// Adds products that are not in the cart yet. Existing items,
   /// including edited quantities, are never touched. Returns how many
   /// were added.
-  int addProducts(Iterable<Product> products) {
+  int addProducts(
+    Iterable<Product> products, {
+    ItemSource source = ItemSource.manual,
+  }) {
     final existing = state.map((i) => i.productId).toSet();
     final added = <CartItem>[];
     for (final p in products) {
@@ -35,6 +38,7 @@ class Cart extends Notifier<List<CartItem>> {
           quantity: starter?.low ?? Quantity.of(1, Unit.each),
           rangeLow: starter?.low,
           rangeHigh: starter?.high,
+          source: source,
         ),
       );
     }

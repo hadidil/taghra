@@ -9,6 +9,7 @@ import '../../domain/category.dart';
 import '../budget/budget_providers.dart';
 import '../budget/price_entry_sheet.dart';
 import 'cart_provider.dart';
+import '../essentials/essentials_entry_card.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -33,6 +34,7 @@ class CartScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 const _BudgetBanner(),
+                const EssentialsEntryCard(),
                 for (final c in kCategories) ..._section(context, c, items),
               ],
             ),

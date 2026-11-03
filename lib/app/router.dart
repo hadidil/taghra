@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/cart/cart_screen.dart';
+import '../features/essentials/essentials_check_screen.dart';
 import '../features/shop/category_grid_screen.dart';
 import '../features/shop/product_selection_screen.dart';
 
@@ -50,6 +51,11 @@ final appRouter = GoRouter(
                     GoRoute(
                       path: 'cart',
                       builder: (context, state) => const CartScreen(),
+                    ),
+                    GoRoute(
+                      path: 'essentials',
+                      builder: (context, state) =>
+                          const EssentialsCheckScreen(),
                     ),
                   ],
                 ],
