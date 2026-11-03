@@ -1,20 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/local_store.dart';
+import '../../data/persistence.dart';
 import '../../domain/product_preference.dart';
 
 /// Only products the user explicitly set appear in this map.
 /// A missing key means "unknown", never "disliked".
 class ProductPreferences extends Notifier<Map<String, ProductPreference>> {
   @override
-  Map<String, ProductPreference> build() => {};
+  Map<String, ProductPreference> build() =>
+      loadProductPreferences(ref.read(localStoreProvider));
+
+  void _set(Map<String, ProductPreference> next) {
+    state = next;
+    saveProductPreferences(ref.read(localStoreProvider), next);
+  }
 
   void set(String productId, ProductPreference pref) {
-    state = {...state, productId: pref};
+    _set({...state, productId: pref});
   }
 
   void clear(String productId) {
-    final next = {...state}..remove(productId);
-    state = next;
+    _set({...state}..remove(productId));
   }
 }
 

@@ -1,20 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/essentials_catalog.dart';
+import '../../data/local_store.dart';
+import '../../data/persistence.dart';
 import '../../domain/essential.dart';
 import '../cart/cart_provider.dart';
 
-/// Answers for this check only. Not saved as long-term preferences.
+/// Answers for this check only. Not long-term preference learning.
 class EssentialDecisions extends Notifier<Map<String, EssentialDecision>> {
   @override
-  Map<String, EssentialDecision> build() => {};
+  Map<String, EssentialDecision> build() =>
+      loadEssentialDecisions(ref.read(localStoreProvider));
+
+  void _set(Map<String, EssentialDecision> next) {
+    state = next;
+    saveEssentialDecisions(ref.read(localStoreProvider), next);
+  }
 
   void set(String productId, EssentialDecision decision) {
-    state = {...state, productId: decision};
+    _set({...state, productId: decision});
   }
 
   void reset(String productId) {
-    state = {...state}..remove(productId);
+    _set({...state}..remove(productId));
   }
 }
 

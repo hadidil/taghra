@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/local_store.dart';
+import '../../data/persistence.dart';
 import '../../data/starter_quantities.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/product.dart';
@@ -18,7 +20,12 @@ Quantity quantityStep(Quantity current) {
 
 class Cart extends Notifier<List<CartItem>> {
   @override
-  List<CartItem> build() => [];
+  List<CartItem> build() => loadCart(ref.read(localStoreProvider));
+
+  void _set(List<CartItem> next) {
+    state = next;
+    saveCart(ref.read(localStoreProvider), next);
+  }
 
   /// Adds products that are not in the cart yet. Existing items,
   /// including edited quantities, are never touched. Returns how many
@@ -42,7 +49,7 @@ class Cart extends Notifier<List<CartItem>> {
         ),
       );
     }
-    state = [...state, ...added];
+    if (added.isNotEmpty) _set([...state, ...added]);
     return added.length;
   }
 
@@ -68,18 +75,18 @@ class Cart extends Notifier<List<CartItem>> {
     final index = state.indexWhere((i) => i.productId == productId);
     if (index < 0) return null;
     final item = state[index];
-    state = [...state]..removeAt(index);
+    _set([...state]..removeAt(index));
     return (item: item, index: index);
   }
 
   void restore(CartItem item, int index) {
     if (state.any((i) => i.productId == item.productId)) return;
     final at = index > state.length ? state.length : index;
-    state = [...state]..insert(at, item);
+    _set([...state]..insert(at, item));
   }
 
   void _update(String productId, CartItem Function(CartItem) change) {
-    state = [for (final i in state) i.productId == productId ? change(i) : i];
+    _set([for (final i in state) i.productId == productId ? change(i) : i]);
   }
 }
 

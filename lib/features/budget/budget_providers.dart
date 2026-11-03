@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/local_store.dart';
+import '../../data/persistence.dart';
 import '../../domain/budget.dart';
 import '../../domain/price_observation.dart';
 import '../cart/cart_provider.dart';
@@ -11,11 +13,13 @@ final budgetAmountProvider = Provider<Money>((ref) => Money.parse('350'));
 /// Null until the user enters a price (onboarding will ask later).
 class PriceCity extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() => loadPriceCity(ref.read(localStoreProvider));
 
   void set(String city) {
     final trimmed = city.trim();
-    state = trimmed.isEmpty ? null : trimmed;
+    final next = trimmed.isEmpty ? null : trimmed;
+    state = next;
+    savePriceCity(ref.read(localStoreProvider), next);
   }
 }
 
@@ -23,10 +27,13 @@ final priceCityProvider = NotifierProvider<PriceCity, String?>(PriceCity.new);
 
 class PriceObservations extends Notifier<List<PriceObservation>> {
   @override
-  List<PriceObservation> build() => [];
+  List<PriceObservation> build() =>
+      loadPriceObservations(ref.read(localStoreProvider));
 
   void add(PriceObservation observation) {
-    state = [...state, observation];
+    final next = [...state, observation];
+    state = next;
+    savePriceObservations(ref.read(localStoreProvider), next);
   }
 }
 
