@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/cart/cart_screen.dart';
 import '../features/shop/category_grid_screen.dart';
 import '../features/shop/product_selection_screen.dart';
 
@@ -40,12 +41,17 @@ final appRouter = GoRouter(
                         body: Center(child: Text(t.$2)),
                       ),
                 routes: [
-                  if (t.$1 == 'shop')
+                  if (t.$1 == 'shop') ...[
                     GoRoute(
                       path: 'products',
                       builder: (context, state) =>
                           const ProductSelectionScreen(),
                     ),
+                    GoRoute(
+                      path: 'cart',
+                      builder: (context, state) => const CartScreen(),
+                    ),
+                  ],
                 ],
               ),
             ],

@@ -248,3 +248,4 @@ const kSeedProducts = [
     aliases: ['eau de javel', 'جافيل'],
   ),
 ];
+Product productById(String id) => kSeedProducts.firstWhere((p) => p.id == id);

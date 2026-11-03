@@ -26,7 +26,16 @@ class CategoryGridScreen extends ConsumerWidget {
     final selected = ref.watch(selectedCategoriesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Build my weekly groceries')),
+      appBar: AppBar(
+        title: const Text('Build my weekly groceries'),
+        actions: [
+          IconButton(
+            tooltip: 'Open cart',
+            icon: const Icon(Icons.shopping_cart_outlined),
+            onPressed: () => context.push('/shop/cart'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           const Padding(

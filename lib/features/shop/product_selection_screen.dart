@@ -9,6 +9,10 @@ import '../../domain/product_preference.dart';
 import 'product_preferences.dart';
 import 'selected_categories.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../cart/cart_provider.dart';
+
 class ProductSelectionScreen extends ConsumerStatefulWidget {
   const ProductSelectionScreen({super.key});
 
@@ -25,7 +29,11 @@ class _ProductSelectionScreenState
   Widget build(BuildContext context) {
     final selectedCats = ref.watch(selectedCategoriesProvider);
     final prefs = ref.watch(productPreferencesProvider);
-
+    final candidates = kSeedProducts.where((p) {
+      final pref = prefs[p.id];
+      return pref == ProductPreference.buyRegularly ||
+          pref == ProductPreference.buyOccasionally;
+    }).toList();
     final sections = <Widget>[];
     for (final c in kCategories.where((c) => selectedCats.contains(c.id))) {
       final products = kSeedProducts
@@ -69,6 +77,26 @@ class _ProductSelectionScreenState
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     children: sections,
                   ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: candidates.isEmpty
+                      ? null
+                      : () {
+                          ref
+                              .read(cartProvider.notifier)
+                              .addProducts(candidates);
+                          context.push('/shop/cart');
+                        },
+                  child: Text('Add ${candidates.length} to cart'),
+                ),
+              ),
+            ),
           ),
         ],
       ),
