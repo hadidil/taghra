@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/shop/category_grid_screen.dart';
+import '../features/shop/product_selection_screen.dart';
+
 const _tabs = [
   ('home', 'Home', Icons.home_outlined),
   ('shop', 'Shop', Icons.shopping_basket_outlined),
@@ -30,10 +33,20 @@ final appRouter = GoRouter(
             routes: [
               GoRoute(
                 path: '/${t.$1}',
-                builder: (context, state) => Scaffold(
-                  appBar: AppBar(title: Text(t.$2)),
-                  body: Center(child: Text(t.$2)),
-                ),
+                builder: (context, state) => t.$1 == 'shop'
+                    ? const CategoryGridScreen()
+                    : Scaffold(
+                        appBar: AppBar(title: Text(t.$2)),
+                        body: Center(child: Text(t.$2)),
+                      ),
+                routes: [
+                  if (t.$1 == 'shop')
+                    GoRoute(
+                      path: 'products',
+                      builder: (context, state) =>
+                          const ProductSelectionScreen(),
+                    ),
+                ],
               ),
             ],
           ),
