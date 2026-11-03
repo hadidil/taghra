@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../data/seed_products.dart';
+import '../../domain/budget.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
+import '../budget/budget_providers.dart';
+import '../budget/price_entry_sheet.dart';
 import 'cart_provider.dart';
 
 class CartScreen extends ConsumerWidget {
@@ -55,30 +58,73 @@ class CartScreen extends ConsumerWidget {
   }
 }
 
-class _BudgetBanner extends StatelessWidget {
+class _BudgetBanner extends ConsumerWidget {
   const _BudgetBanner();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(budgetSummaryProvider);
+    final errorColor = Theme.of(context).colorScheme.error;
+
+    final (icon, color, title, body) = switch (s.status) {
+      BudgetStatus.pending => (
+        Icons.info_outline,
+        TaghraColors.sage,
+        'Budget check pending',
+        _pendingText(s),
+      ),
+      BudgetStatus.withinBudget => (
+        Icons.check_circle_outline,
+        TaghraColors.sage,
+        'Within your ${s.budget} budget',
+        'Confirmed total ${s.confirmedTotal}. Remaining ${s.remaining!}. '
+            'Every price is from the last ${s.maxAge.inDays} days.',
+      ),
+      BudgetStatus.overBudget => (
+        Icons.warning_amber_rounded,
+        errorColor,
+        'Over budget by ${s.confirmedTotal - s.budget}',
+        'Confirmed prices alone total ${s.confirmedTotal} against your '
+            '${s.budget} budget. Nothing has been changed for you. '
+            'Review flexible or optional items if you want to cut costs.',
+      ),
+    };
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TaghraColors.sage.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, color: TaghraColors.sage),
-          SizedBox(width: 12),
+          Icon(icon, color: color),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              'Budget check pending. There are no verified prices yet, '
-              'so no total is shown.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 4),
+                Text(body),
+              ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  String _pendingText(BudgetSummary s) {
+    final missing = s.lines.length - s.confirmedCount;
+    var text =
+        '$missing of ${s.lines.length} items have no confirmed '
+        'current price, so no verified total can be shown.';
+    if (s.estimateTotal.centimes > 0) {
+      text += ' Priced so far: ${s.estimateTotal}. This is not a full total.';
+    }
+    return text;
   }
 }
 
@@ -92,6 +138,7 @@ class _CartRow extends ConsumerWidget {
     final product = productById(item.productId);
     final cart = ref.read(cartProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
+    final line = ref.watch(budgetSummaryProvider).lineFor(item.productId);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -165,6 +212,25 @@ class _CartRow extends ConsumerWidget {
               padding: const EdgeInsets.only(right: 8),
               child: Text(_rationale(item), style: textTheme.bodySmall),
             ),
+            Padding(
+              padding: const EdgeInsets.only(right: 4, top: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(_priceText(line), style: textTheme.bodyMedium),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        showPriceEntrySheet(context, product, item),
+                    child: Text(
+                      line != null && line.cost != null
+                          ? 'Update price'
+                          : 'Enter price',
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -182,5 +248,29 @@ class _CartRow extends ConsumerWidget {
         ? low.format()
         : '${low.format()} – ${high.format()}';
     return '${edited}Placeholder estimate for 2 people: $range. Not verified.';
+  }
+
+  String _date(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  String _priceText(LineCost? l) {
+    if (l == null) return 'No price yet.';
+    final o = l.observation;
+    return switch (l.grade) {
+      PriceGrade.confirmed =>
+        '${l.cost} · ${o!.store}, ${o.city} · ${_date(o.observedAt)}',
+      PriceGrade.reported =>
+        'Unconfirmed price: ${l.cost} (${_date(o!.observedAt)}). '
+            'Not counted as verified.',
+      PriceGrade.stale =>
+        'Old price from ${_date(o!.observedAt)}: ${l.cost}. '
+            'Not counted until re-confirmed.',
+      PriceGrade.none => switch (l.reason) {
+        NoPriceReason.otherCityOnly => 'Prices exist only for other cities.',
+        NoPriceReason.incompatibleUnit =>
+          'The saved price uses a different unit than this quantity.',
+        _ => 'No price yet.',
+      },
+    };
   }
 }

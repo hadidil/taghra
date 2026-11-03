@@ -1,0 +1,46 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/money.dart';
+import '../../domain/budget.dart';
+import '../../domain/price_observation.dart';
+import '../cart/cart_provider.dart';
+
+/// Fixed for now. Onboarding will let the user set it.
+final budgetAmountProvider = Provider<Money>((ref) => Money.parse('350'));
+
+/// Null until the user enters a price (onboarding will ask later).
+class PriceCity extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String city) {
+    final trimmed = city.trim();
+    state = trimmed.isEmpty ? null : trimmed;
+  }
+}
+
+final priceCityProvider = NotifierProvider<PriceCity, String?>(PriceCity.new);
+
+class PriceObservations extends Notifier<List<PriceObservation>> {
+  @override
+  List<PriceObservation> build() => [];
+
+  void add(PriceObservation observation) {
+    state = [...state, observation];
+  }
+}
+
+final priceObservationsProvider =
+    NotifierProvider<PriceObservations, List<PriceObservation>>(
+      PriceObservations.new,
+    );
+
+final budgetSummaryProvider = Provider<BudgetSummary>((ref) {
+  return calculateBudget(
+    items: ref.watch(cartProvider),
+    observations: ref.watch(priceObservationsProvider),
+    budget: ref.watch(budgetAmountProvider),
+    now: DateTime.now(),
+    city: ref.watch(priceCityProvider),
+  );
+});
