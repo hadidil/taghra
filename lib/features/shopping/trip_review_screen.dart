@@ -16,6 +16,9 @@ class TripReviewScreen extends ConsumerStatefulWidget {
 class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
   bool _removeFromCart = true;
 
+  // Off by default. Nothing is assumed to be in stock unless chosen.
+  bool _addToPantry = false;
+
   @override
   Widget build(BuildContext context) {
     final trip = ref.watch(activeTripProvider);
@@ -30,6 +33,7 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
     final bought = trip.lines.where((l) => l.checked).toList();
     final notBought = trip.lines.where((l) => !l.checked).toList();
     final fullyBought = bought.where((l) => l.isFullyBought).length;
+    final pantryEligible = bought.where((l) => l.substituteName == null).length;
     final missing = trip.checkedWithoutPrice;
 
     return Scaffold(
@@ -91,10 +95,16 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
                   value: _removeFromCart,
                   onChanged: (v) => setState(() => _removeFromCart = v),
                 ),
-                Text(
-                  'Your pantry is not updated automatically. Nothing is '
-                  'assumed to be in stock.',
-                  style: textTheme.bodySmall,
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Add what I bought to my pantry'),
+                  subtitle: Text(
+                    '$pantryEligible item(s) would be recorded as in stock '
+                    'with the quantity you took. Substituted items are not '
+                    'added. Left off, your pantry is not changed.',
+                  ),
+                  value: _addToPantry,
+                  onChanged: (v) => setState(() => _addToPantry = v),
                 ),
               ],
             ),
@@ -120,7 +130,10 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
   void _confirm() {
     final purchase = ref
         .read(activeTripProvider.notifier)
-        .finish(removeBoughtFromCart: _removeFromCart);
+        .finish(
+          removeBoughtFromCart: _removeFromCart,
+          addToPantry: _addToPantry,
+        );
     if (purchase == null) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()

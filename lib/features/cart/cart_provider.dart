@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local_store.dart';
 import '../../data/persistence.dart';
-import '../../data/starter_quantities.dart';
+import '../../data/quantity_rules.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/product.dart';
+import '../../domain/quantity_engine.dart';
 import '../../domain/units.dart';
+import '../profile/profile_providers.dart';
 
 /// Step size for the + / - buttons. Finer below 1 kg / 1 L.
 Quantity quantityStep(Quantity current) {
@@ -18,9 +20,39 @@ Quantity quantityStep(Quantity current) {
   }
 }
 
+/// Refreshes estimates for the given answers. A quantity the user edited
+/// is never touched. Only its reference range is refreshed.
+List<CartItem> applyEstimates(List<CartItem> items, EstimateInputs inputs) {
+  return [
+    for (final item in items)
+      () {
+        final rule = quantityRuleFor(item.productId);
+        if (rule == null) return item;
+        final e = estimateQuantity(rule, inputs);
+        return item.copyWith(
+          quantity: item.quantityEdited ? null : e.low,
+          rangeLow: e.low,
+          rangeHigh: e.high,
+        );
+      }(),
+  ];
+}
+
 class Cart extends Notifier<List<CartItem>> {
   @override
-  List<CartItem> build() => loadCart(ref.read(localStoreProvider));
+  List<CartItem> build() {
+    // When the household answers change, refresh the suggestions.
+    ref.listen(profileProvider, (previous, next) {
+      final inputs = EstimateInputs.fromProfile(next);
+      if (previous != null && EstimateInputs.fromProfile(previous) == inputs) {
+        return;
+      }
+      _set(applyEstimates(state, inputs));
+    });
+
+    final inputs = EstimateInputs.fromProfile(ref.read(profileProvider));
+    return applyEstimates(loadCart(ref.read(localStoreProvider)), inputs);
+  }
 
   void _set(List<CartItem> next) {
     state = next;
@@ -34,20 +66,32 @@ class Cart extends Notifier<List<CartItem>> {
     Iterable<Product> products, {
     ItemSource source = ItemSource.manual,
   }) {
+    final inputs = EstimateInputs.fromProfile(ref.read(profileProvider));
     final existing = state.map((i) => i.productId).toSet();
     final added = <CartItem>[];
     for (final p in products) {
       if (existing.contains(p.id)) continue;
-      final starter = kPlaceholderStarterQuantities[p.id];
-      added.add(
-        CartItem(
-          productId: p.id,
-          quantity: starter?.low ?? Quantity.of(1, Unit.each),
-          rangeLow: starter?.low,
-          rangeHigh: starter?.high,
-          source: source,
-        ),
-      );
+      final rule = quantityRuleFor(p.id);
+      if (rule == null) {
+        added.add(
+          CartItem(
+            productId: p.id,
+            quantity: Quantity.of(1, Unit.each),
+            source: source,
+          ),
+        );
+      } else {
+        final e = estimateQuantity(rule, inputs);
+        added.add(
+          CartItem(
+            productId: p.id,
+            quantity: e.low,
+            rangeLow: e.low,
+            rangeHigh: e.high,
+            source: source,
+          ),
+        );
+      }
     }
     if (added.isNotEmpty) _set([...state, ...added]);
     return added.length;
@@ -66,6 +110,18 @@ class Cart extends Notifier<List<CartItem>> {
       quantity: i.quantity.minusFloorZero(step),
       quantityEdited: true,
     );
+  });
+
+  /// Sets an exact quantity the person approved. It counts as their own
+  /// edit, so later recalculations never overwrite it. Zero amounts and
+  /// a different kind of unit are ignored.
+  void setQuantity(String productId, Quantity quantity) => _update(productId, (
+    i,
+  ) {
+    if (quantity.amount <= 0 || quantity.dimension != i.quantity.dimension) {
+      return i;
+    }
+    return i.copyWith(quantity: quantity, quantityEdited: true);
   });
 
   void setPriority(String productId, ItemPriority priority) =>

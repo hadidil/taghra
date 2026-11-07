@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/cart/cart_screen.dart';
 import '../features/essentials/essentials_check_screen.dart';
+import '../features/pantry/pantry_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/shop/category_grid_screen.dart';
 import '../features/shop/product_selection_screen.dart';
@@ -64,6 +65,10 @@ final appRouter = GoRouter(
                     GoRoute(
                       path: 'profile',
                       builder: (context, state) => const ProfileScreen(),
+                    ),
+                    GoRoute(
+                      path: 'pantry',
+                      builder: (context, state) => const PantryScreen(),
                     ),
                     GoRoute(
                       path: 'trip',

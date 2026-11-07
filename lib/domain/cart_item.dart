@@ -38,13 +38,15 @@ class CartItem {
 
   CartItem copyWith({
     Quantity? quantity,
+    Quantity? rangeLow,
+    Quantity? rangeHigh,
     ItemPriority? priority,
     bool? quantityEdited,
   }) => CartItem(
     productId: productId,
     quantity: quantity ?? this.quantity,
-    rangeLow: rangeLow,
-    rangeHigh: rangeHigh,
+    rangeLow: rangeLow ?? this.rangeLow,
+    rangeHigh: rangeHigh ?? this.rangeHigh,
     priority: priority ?? this.priority,
     source: source,
     quantityEdited: quantityEdited ?? this.quantityEdited,

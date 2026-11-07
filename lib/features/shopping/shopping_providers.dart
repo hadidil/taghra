@@ -5,6 +5,7 @@ import '../../data/shopping_persistence.dart';
 import '../../domain/shopping.dart';
 import '../budget/budget_providers.dart';
 import '../cart/cart_provider.dart';
+import '../pantry/pantry_providers.dart';
 
 String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
 
@@ -65,7 +66,13 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
   /// Saves the confirmed purchase, then clears the trip. The record is
   /// saved first so nothing is lost if the app stops in between.
   /// Returns null (and changes nothing) if nothing is ticked.
-  Purchase? finish({required bool removeBoughtFromCart}) {
+  ///
+  /// [addToPantry] is only true when the person chose it. Substituted
+  /// items are never added, because the real product is unknown.
+  Purchase? finish({
+    required bool removeBoughtFromCart,
+    bool addToPantry = false,
+  }) {
     final trip = state;
     if (trip == null || trip.checkedCount == 0) return null;
 
@@ -81,6 +88,13 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
       for (final l in trip.lines) {
         if (l.isFullyBought) cart.remove(l.productId);
       }
+    }
+
+    if (addToPantry) {
+      ref.read(pantryProvider.notifier).recordPurchases([
+        for (final l in trip.lines)
+          if (l.checked && l.substituteName == null) (l.productId, l.bought),
+      ], now: DateTime.now());
     }
 
     _set(null);

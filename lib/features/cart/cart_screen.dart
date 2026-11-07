@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../data/quantity_rules.dart';
 import '../../data/seed_products.dart';
 import '../../domain/budget.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
+import '../../domain/quantity_engine.dart';
 import '../budget/budget_providers.dart';
 import '../budget/price_entry_sheet.dart';
-import 'cart_provider.dart';
 import '../essentials/essentials_entry_card.dart';
-import '../shopping/shopping_entry_card.dart';
+import '../pantry/pantry_entry_card.dart';
+import '../pantry/pantry_hint.dart';
 import '../profile/profile_notice_card.dart';
+import '../profile/profile_providers.dart';
+import '../shopping/shopping_entry_card.dart';
+import 'cart_provider.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -23,14 +28,18 @@ class CartScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Your cart')),
       body: items.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Your cart is empty.\nChoose products in Shop and add them here.',
-                  textAlign: TextAlign.center,
+          ? ListView(
+              padding: const EdgeInsets.all(16),
+              children: const [
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Your cart is empty.\nChoose products in Shop and add them here.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
+                PantryEntryCard(),
+              ],
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -38,6 +47,7 @@ class CartScreen extends ConsumerWidget {
                 const _BudgetBanner(),
                 const EssentialsEntryCard(),
                 const ShoppingEntryCard(),
+                const PantryEntryCard(),
                 const ProfileNoticeCard(),
                 for (final c in kCategories) ..._section(context, c, items),
               ],
@@ -145,6 +155,7 @@ class _CartRow extends ConsumerWidget {
     final cart = ref.read(cartProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
     final line = ref.watch(budgetSummaryProvider).lineFor(item.productId);
+    final inputs = EstimateInputs.fromProfile(ref.watch(profileProvider));
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -216,8 +227,12 @@ class _CartRow extends ConsumerWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Text(_rationale(item), style: textTheme.bodySmall),
+              child: Text(
+                _estimateText(item, inputs),
+                style: textTheme.bodySmall,
+              ),
             ),
+            PantryHint(item: item),
             Padding(
               padding: const EdgeInsets.only(right: 4, top: 6),
               child: Row(
@@ -243,17 +258,17 @@ class _CartRow extends ConsumerWidget {
     );
   }
 
-  String _rationale(CartItem item) {
+  String _estimateText(CartItem item, EstimateInputs inputs) {
     final edited = item.quantityEdited ? 'Edited by you. ' : '';
-    final low = item.rangeLow;
-    final high = item.rangeHigh;
-    if (low == null || high == null) {
+    final rule = quantityRuleFor(item.productId);
+    if (rule == null) {
       return '${edited}No starting estimate yet. Set your own quantity.';
     }
-    final range = low == high
-        ? low.format()
-        : '${low.format()} – ${high.format()}';
-    return '${edited}Placeholder estimate for 2 people: $range. Not verified.';
+    final e = estimateQuantity(rule, inputs);
+    final range = e.low == e.high
+        ? e.low.format()
+        : '${e.low.format()} – ${e.high.format()}';
+    return '${edited}Estimate: $range (${e.confidence.label}). ${e.explanation}';
   }
 
   String _date(DateTime d) =>
