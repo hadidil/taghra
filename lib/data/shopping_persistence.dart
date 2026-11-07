@@ -1,0 +1,166 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../core/money.dart';
+import '../domain/shopping.dart';
+import '../domain/units.dart';
+import 'local_store.dart';
+import 'seed_products.dart';
+
+const kActiveTripKey = 'taghra.activeTrip.v1';
+const kPurchasesKey = 'taghra.purchases.v1';
+
+final _knownProductIds = {for (final p in kSeedProducts) p.id};
+
+Map<String, dynamic> _map(Object? v) => Map<String, dynamic>.from(v as Map);
+
+Map<String, Object?> _quantityToJson(Quantity q) => {
+  'amount': q.amount,
+  'dimension': q.dimension.name,
+};
+
+Quantity _quantityFromJson(Object? v) {
+  final j = _map(v);
+  return Quantity.base(
+    j['amount'] as int,
+    Dimension.values.byName(j['dimension'] as String),
+  );
+}
+
+Money? _moneyFromJson(Object? v) => v == null ? null : Money.centimes(v as int);
+
+// ---------- Active trip ----------
+
+Map<String, Object?> _lineToJson(TripLine l) => {
+  'productId': l.productId,
+  'planned': _quantityToJson(l.planned),
+  'bought': _quantityToJson(l.bought),
+  'checked': l.checked,
+  'paidCentimes': l.paid?.centimes,
+  'substituteName': l.substituteName,
+};
+
+TripLine _lineFromJson(Map<String, dynamic> j) {
+  final planned = _quantityFromJson(j['planned']);
+  final bought = _quantityFromJson(j['bought']);
+  if (planned.dimension != bought.dimension || bought.amount <= 0) {
+    throw const FormatException('Invalid trip line');
+  }
+  return TripLine(
+    productId: j['productId'] as String,
+    planned: planned,
+    bought: bought,
+    checked: j['checked'] as bool,
+    paid: _moneyFromJson(j['paidCentimes']),
+    substituteName: j['substituteName'] as String?,
+  );
+}
+
+ShoppingTrip? loadActiveTrip(LocalStore store) {
+  final raw = store.read(kActiveTripKey);
+  if (raw == null) return null;
+  try {
+    final j = _map(jsonDecode(raw));
+    final lines = <TripLine>[];
+    for (final e in j['lines'] as List) {
+      try {
+        final line = _lineFromJson(_map(e));
+        if (_knownProductIds.contains(line.productId)) lines.add(line);
+      } catch (_) {
+        // Skip the unreadable line.
+      }
+    }
+    if (lines.isEmpty) return null;
+    return ShoppingTrip(
+      id: j['id'] as String,
+      startedAt: DateTime.parse(j['startedAt'] as String),
+      budget: Money.centimes(j['budgetCentimes'] as int),
+      lines: lines,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+void saveActiveTrip(LocalStore store, ShoppingTrip? trip) {
+  if (trip == null) {
+    unawaited(store.remove(kActiveTripKey));
+    return;
+  }
+  unawaited(
+    store.write(
+      kActiveTripKey,
+      jsonEncode({
+        'id': trip.id,
+        'startedAt': trip.startedAt.toUtc().toIso8601String(),
+        'budgetCentimes': trip.budget.centimes,
+        'lines': [for (final l in trip.lines) _lineToJson(l)],
+      }),
+    ),
+  );
+}
+
+// ---------- Purchase history ----------
+
+Map<String, Object?> _itemToJson(PurchaseItem i) => {
+  'productId': i.productId,
+  'planned': _quantityToJson(i.planned),
+  'bought': _quantityToJson(i.bought),
+  'paidCentimes': i.paid?.centimes,
+  'substituteName': i.substituteName,
+};
+
+PurchaseItem _itemFromJson(Map<String, dynamic> j) => PurchaseItem(
+  productId: j['productId'] as String,
+  planned: _quantityFromJson(j['planned']),
+  bought: _quantityFromJson(j['bought']),
+  paid: _moneyFromJson(j['paidCentimes']),
+  substituteName: j['substituteName'] as String?,
+);
+
+Map<String, Object?> _purchaseToJson(Purchase p) => {
+  'id': p.id,
+  'startedAt': p.startedAt.toUtc().toIso8601String(),
+  'completedAt': p.completedAt.toUtc().toIso8601String(),
+  'budgetCentimes': p.budget.centimes,
+  'items': [for (final i in p.items) _itemToJson(i)],
+  'notBought': p.notBoughtProductIds,
+};
+
+Purchase _purchaseFromJson(Map<String, dynamic> j) => Purchase(
+  id: j['id'] as String,
+  startedAt: DateTime.parse(j['startedAt'] as String),
+  completedAt: DateTime.parse(j['completedAt'] as String),
+  budget: Money.centimes(j['budgetCentimes'] as int),
+  items: [for (final e in j['items'] as List) _itemFromJson(_map(e))],
+  notBoughtProductIds: [for (final e in j['notBought'] as List) e as String],
+);
+
+/// A record that cannot be read completely is skipped as a whole.
+/// Records are kept even if a product later leaves the catalog.
+List<Purchase> loadPurchases(LocalStore store) {
+  final raw = store.read(kPurchasesKey);
+  if (raw == null) return [];
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return [];
+    final out = <Purchase>[];
+    for (final e in decoded) {
+      try {
+        out.add(_purchaseFromJson(_map(e)));
+      } catch (_) {
+        // Skip the unreadable record.
+      }
+    }
+    return out;
+  } catch (_) {
+    return [];
+  }
+}
+
+void savePurchases(LocalStore store, List<Purchase> purchases) => unawaited(
+  store.write(
+    kPurchasesKey,
+    jsonEncode([for (final p in purchases) _purchaseToJson(p)]),
+  ),
+);

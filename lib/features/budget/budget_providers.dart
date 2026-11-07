@@ -6,11 +6,14 @@ import '../../data/persistence.dart';
 import '../../domain/budget.dart';
 import '../../domain/price_observation.dart';
 import '../cart/cart_provider.dart';
+import '../profile/profile_providers.dart';
 
-/// Fixed for now. Onboarding will let the user set it.
-final budgetAmountProvider = Provider<Money>((ref) => Money.parse('350'));
+/// The planning limit from the household profile (default 350 MAD).
+final budgetAmountProvider = Provider<Money>(
+  (ref) => ref.watch(profileProvider).budget,
+);
 
-/// Null until the user enters a price (onboarding will ask later).
+/// Null until the user enters a city.
 class PriceCity extends Notifier<String?> {
   @override
   String? build() => loadPriceCity(ref.read(localStoreProvider));

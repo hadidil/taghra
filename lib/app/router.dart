@@ -3,8 +3,12 @@ import 'package:go_router/go_router.dart';
 
 import '../features/cart/cart_screen.dart';
 import '../features/essentials/essentials_check_screen.dart';
+import '../features/profile/profile_screen.dart';
 import '../features/shop/category_grid_screen.dart';
 import '../features/shop/product_selection_screen.dart';
+import '../features/shopping/purchase_history_screen.dart';
+import '../features/shopping/shopping_screen.dart';
+import '../features/shopping/trip_review_screen.dart';
 
 const _tabs = [
   ('home', 'Home', Icons.home_outlined),
@@ -56,6 +60,25 @@ final appRouter = GoRouter(
                       path: 'essentials',
                       builder: (context, state) =>
                           const EssentialsCheckScreen(),
+                    ),
+                    GoRoute(
+                      path: 'profile',
+                      builder: (context, state) => const ProfileScreen(),
+                    ),
+                    GoRoute(
+                      path: 'trip',
+                      builder: (context, state) => const ShoppingScreen(),
+                      routes: [
+                        GoRoute(
+                          path: 'review',
+                          builder: (context, state) => const TripReviewScreen(),
+                        ),
+                      ],
+                    ),
+                    GoRoute(
+                      path: 'history',
+                      builder: (context, state) =>
+                          const PurchaseHistoryScreen(),
                     ),
                   ],
                 ],

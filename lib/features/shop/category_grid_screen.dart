@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../domain/category.dart';
+import '../profile/profile_providers.dart';
 import 'selected_categories.dart';
 
 const _icons = <String, IconData>{
@@ -24,11 +25,17 @@ class CategoryGridScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedCategoriesProvider);
+    final setupDone = ref.watch(profileProvider).completedSetup;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Build my weekly groceries'),
         actions: [
+          IconButton(
+            tooltip: 'Your household',
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => context.push('/shop/profile'),
+          ),
           IconButton(
             tooltip: 'Open cart',
             icon: const Icon(Icons.shopping_cart_outlined),
@@ -38,6 +45,22 @@ class CategoryGridScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
+          if (!setupDone)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.home_outlined,
+                    color: TaghraColors.sage,
+                  ),
+                  title: const Text('Tell Taghra about your household'),
+                  subtitle: const Text('Optional. Skip it and shop as usual.'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/shop/profile'),
+                ),
+              ),
+            ),
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: Align(

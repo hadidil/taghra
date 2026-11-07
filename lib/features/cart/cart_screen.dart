@@ -10,6 +10,8 @@ import '../budget/budget_providers.dart';
 import '../budget/price_entry_sheet.dart';
 import 'cart_provider.dart';
 import '../essentials/essentials_entry_card.dart';
+import '../shopping/shopping_entry_card.dart';
+import '../profile/profile_notice_card.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -35,6 +37,8 @@ class CartScreen extends ConsumerWidget {
               children: [
                 const _BudgetBanner(),
                 const EssentialsEntryCard(),
+                const ShoppingEntryCard(),
+                const ProfileNoticeCard(),
                 for (final c in kCategories) ..._section(context, c, items),
               ],
             ),
