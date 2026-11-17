@@ -55,7 +55,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     final budget = _parseMoney(_budget.text);
     if (budget == null || budget.centimes <= 0) {
       setState(() => _error = 'Enter your budget in MAD, like 350');
@@ -66,8 +66,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return;
     }
 
-    ref.read(priceCityProvider.notifier).set(_city.text);
-    ref
+    final citySave = ref.read(priceCityProvider.notifier).set(_city.text);
+    final profileSave = ref
         .read(profileProvider.notifier)
         .save(
           HouseholdProfile(
@@ -84,6 +84,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         );
 
+    final saved = await Future.wait([citySave, profileSave]);
+    if (!mounted) return;
+    if (saved.any((value) => !value)) {
+      setState(() => _error = 'Not saved yet. Use Retry in the save banner.');
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(const SnackBar(content: Text('Household profile saved.')));

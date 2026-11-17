@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/local_id.dart';
 import '../../data/local_store.dart';
+import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
 import '../../data/quantity_rules.dart';
 import '../../domain/cart_item.dart';
@@ -30,6 +32,9 @@ List<CartItem> applyEstimates(List<CartItem> items, EstimateInputs inputs) {
         if (rule == null) return item;
         final e = estimateQuantity(rule, inputs);
         return item.copyWith(
+          revision: (item.rangeLow != e.low || item.rangeHigh != e.high)
+              ? newLocalId()
+              : null,
           quantity: item.quantityEdited ? null : e.low,
           rangeLow: e.low,
           rangeHigh: e.high,
@@ -55,8 +60,10 @@ class Cart extends Notifier<List<CartItem>> {
   }
 
   void _set(List<CartItem> next) {
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    saveCart(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    ref.read(saveCoordinatorProvider).save(() => saveCart(store, next));
   }
 
   /// Adds products that are not in the cart yet. Existing items,
@@ -76,6 +83,7 @@ class Cart extends Notifier<List<CartItem>> {
         added.add(
           CartItem(
             productId: p.id,
+            revision: newLocalId(),
             quantity: Quantity.of(1, Unit.each),
             source: source,
           ),
@@ -85,6 +93,7 @@ class Cart extends Notifier<List<CartItem>> {
         added.add(
           CartItem(
             productId: p.id,
+            revision: newLocalId(),
             quantity: e.low,
             rangeLow: e.low,
             rangeHigh: e.high,
@@ -138,11 +147,19 @@ class Cart extends Notifier<List<CartItem>> {
   void restore(CartItem item, int index) {
     if (state.any((i) => i.productId == item.productId)) return;
     final at = index > state.length ? state.length : index;
-    _set([...state]..insert(at, item));
+    _set([...state]..insert(at, item.copyWith(revision: newLocalId())));
   }
 
+  CartItem _revised(CartItem previous, CartItem next) =>
+      identical(previous, next)
+      ? previous
+      : next.copyWith(revision: newLocalId());
+
   void _update(String productId, CartItem Function(CartItem) change) {
-    _set([for (final i in state) i.productId == productId ? change(i) : i]);
+    _set([
+      for (final i in state)
+        i.productId == productId ? _revised(i, change(i)) : i,
+    ]);
   }
 }
 

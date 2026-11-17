@@ -71,7 +71,7 @@ void main() {
 
   test(
     'a cart saved earlier is refreshed with the current answers at load',
-    () {
+    () async {
       final store = MemoryStore();
       final first = openApp(store);
       final cart = first.read(cartProvider.notifier);
@@ -82,6 +82,8 @@ void main() {
         store,
         const HouseholdProfile(householdSize: 4, completedSetup: true),
       );
+
+      await Future<void>.delayed(Duration.zero);
 
       final second = openApp(store);
       expect(itemOf(second, 'chicken').quantity, Quantity.of(1800, Unit.g));

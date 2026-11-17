@@ -29,13 +29,15 @@ ProviderContainer openApp(LocalStore store) {
 }
 
 void main() {
-  test('cart survives a restart, including edits and ranges', () {
+  test('cart survives a restart, including edits and ranges', () async {
     final store = MemoryStore();
     final first = openApp(store);
     final cart = first.read(cartProvider.notifier);
     cart.addProducts([productById('chicken'), productById('eggs')]);
     cart.increase('chicken');
     cart.setPriority('eggs', ItemPriority.essential);
+
+    await Future<void>.delayed(Duration.zero);
 
     final items = openApp(store).read(cartProvider);
 
@@ -47,44 +49,53 @@ void main() {
     expect(items[1].quantityEdited, isFalse);
   });
 
-  test('removing an item is saved too', () {
+  test('removing an item is saved too', () async {
     final store = MemoryStore();
     final cart = openApp(store).read(cartProvider.notifier);
     cart.addProducts([productById('chicken'), productById('eggs')]);
     cart.remove('chicken');
 
+    await Future<void>.delayed(Duration.zero);
+
     final items = openApp(store).read(cartProvider);
     expect(items.map((i) => i.productId), ['eggs']);
   });
 
-  test('preferences keep unknown as unknown after a restart', () {
+  test('preferences keep unknown as unknown after a restart', () async {
     final store = MemoryStore();
     openApp(store)
         .read(productPreferencesProvider.notifier)
         .set('chicken', ProductPreference.buyRegularly);
+
+    await Future<void>.delayed(Duration.zero);
 
     final prefs = openApp(store).read(productPreferencesProvider);
     expect(prefs['chicken'], ProductPreference.buyRegularly);
     expect(prefs['eggs'], isNull);
   });
 
-  test('selected categories and essentials answers survive a restart', () {
-    final store = MemoryStore();
-    final first = openApp(store);
-    first.read(selectedCategoriesProvider.notifier).toggle('proteins');
-    first
-        .read(essentialDecisionsProvider.notifier)
-        .set('garlic', EssentialDecision.haveIt);
+  test(
+    'selected categories and essentials answers survive a restart',
+    () async {
+      final store = MemoryStore();
+      final first = openApp(store);
+      first.read(selectedCategoriesProvider.notifier).toggle('proteins');
+      first
+          .read(essentialDecisionsProvider.notifier)
+          .set('garlic', EssentialDecision.haveIt);
 
-    final second = openApp(store);
-    expect(second.read(selectedCategoriesProvider), {'proteins'});
-    expect(
-      second.read(essentialDecisionsProvider)['garlic'],
-      EssentialDecision.haveIt,
-    );
-  });
+      await Future<void>.delayed(Duration.zero);
 
-  test('saved prices and city give the same budget after a restart', () {
+      final second = openApp(store);
+      expect(second.read(selectedCategoriesProvider), {'proteins'});
+      expect(
+        second.read(essentialDecisionsProvider)['garlic'],
+        EssentialDecision.haveIt,
+      );
+    },
+  );
+
+  test('saved prices and city give the same budget after a restart', () async {
     final store = MemoryStore();
     final first = openApp(store);
     first.read(cartProvider.notifier).addProducts([productById('chicken')]);
@@ -105,6 +116,8 @@ void main() {
             verification: VerificationStatus.userConfirmed,
           ),
         );
+
+    await Future<void>.delayed(Duration.zero);
 
     final summary = openApp(store).read(budgetSummaryProvider);
     expect(summary.status, BudgetStatus.withinBudget);
@@ -142,13 +155,18 @@ void main() {
       expect(loadCart(store).map((i) => i.productId), ['chicken']);
     });
 
-    test('products that no longer exist are dropped', () {
-      final store = MemoryStore();
-      saveCart(store, [
-        CartItem(productId: 'ghost', quantity: Quantity.of(1, Unit.each)),
-        CartItem(productId: 'eggs', quantity: Quantity.of(12, Unit.each)),
-      ]);
-      expect(loadCart(store).map((i) => i.productId), ['eggs']);
-    });
+    test(
+      'unknown products are withheld while their original records are retained',
+      () {
+        final store = MemoryStore();
+        saveCart(store, [
+          CartItem(productId: 'ghost', quantity: Quantity.of(1, Unit.each)),
+          CartItem(productId: 'eggs', quantity: Quantity.of(12, Unit.each)),
+        ]);
+        expect(loadCart(store).map((i) => i.productId), ['eggs']);
+        expect(store.read(kCartKey), contains('ghost'));
+        expect(store.corruptKeys, contains(kCartKey));
+      },
+    );
   });
 }

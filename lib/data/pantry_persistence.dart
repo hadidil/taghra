@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import '../domain/pantry.dart';
@@ -66,27 +65,30 @@ Map<String, PantryItem> loadPantry(LocalStore store) {
   if (raw == null) return {};
   try {
     final decoded = jsonDecode(raw);
-    if (decoded is! List) return {};
+    if (decoded is! List) throw const FormatException();
     final out = <String, PantryItem>{};
     for (final e in decoded) {
       try {
         final item = _fromJson(Map<String, dynamic>.from(e as Map));
         if (_knownProductIds.contains(item.productId)) {
           out[item.productId] = item;
+        } else {
+          store.reportCorruption(kPantryKey);
         }
       } catch (_) {
-        // Skip the unreadable entry.
+        store.reportCorruption(kPantryKey);
       }
     }
     return out;
   } catch (_) {
+    store.reportCorruption(kPantryKey);
     return {};
   }
 }
 
-void savePantry(LocalStore store, Map<String, PantryItem> items) => unawaited(
-  store.write(
-    kPantryKey,
-    jsonEncode([for (final i in items.values) _toJson(i)]),
-  ),
-);
+String encodePantry(Map<String, PantryItem> items) =>
+    jsonEncode([for (final i in items.values) _toJson(i)]);
+Future<void> savePantry(LocalStore store, Map<String, PantryItem> items) {
+  store.ensureWritable([kPantryKey]);
+  return store.write(kPantryKey, encodePantry(items));
+}

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local_store.dart';
+import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
 import '../../domain/product_preference.dart';
 
@@ -12,8 +13,12 @@ class ProductPreferences extends Notifier<Map<String, ProductPreference>> {
       loadProductPreferences(ref.read(localStoreProvider));
 
   void _set(Map<String, ProductPreference> next) {
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    saveProductPreferences(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    ref
+        .read(saveCoordinatorProvider)
+        .save(() => saveProductPreferences(store, next));
   }
 
   void set(String productId, ProductPreference pref) {

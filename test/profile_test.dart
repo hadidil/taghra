@@ -35,7 +35,7 @@ void main() {
     expect(app.read(budgetAmountProvider), Money.parse('350'));
   });
 
-  test('a saved profile survives a restart', () {
+  test('a saved profile survives a restart', () async {
     final store = MemoryStore();
     openApp(store)
         .read(profileProvider.notifier)
@@ -50,6 +50,8 @@ void main() {
             completedSetup: true,
           ),
         );
+
+    await Future<void>.delayed(Duration.zero);
 
     final p = openApp(store).read(profileProvider);
     expect(p.householdSize, 3);
@@ -77,11 +79,13 @@ void main() {
     expect(app.read(activeTripProvider)!.budget, Money.parse('500'));
   });
 
-  test('skipped questions stay unknown, never "none"', () {
+  test('skipped questions stay unknown, never "none"', () async {
     final store = MemoryStore();
     openApp(store)
         .read(profileProvider.notifier)
         .save(const HouseholdProfile(householdSize: 2, completedSetup: true));
+
+    await Future<void>.delayed(Duration.zero);
 
     final p = openApp(store).read(profileProvider);
     expect(p.householdSize, 2);
@@ -94,6 +98,8 @@ void main() {
     test('unreadable JSON gives the defaults', () async {
       final store = MemoryStore();
       await store.write(kProfileKey, '{not json');
+
+      await Future<void>.delayed(Duration.zero);
 
       final p = openApp(store).read(profileProvider);
       expect(p.householdSize, isNull);
@@ -115,6 +121,8 @@ void main() {
           'completedSetup': true,
         }),
       );
+
+      await Future<void>.delayed(Duration.zero);
 
       final p = openApp(store).read(profileProvider);
       expect(p.householdSize, isNull);

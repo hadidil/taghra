@@ -20,9 +20,13 @@ class CartItem {
     this.priority = ItemPriority.flexible,
     this.source = ItemSource.manual,
     this.quantityEdited = false,
+    this.revision,
   });
 
   final String productId;
+
+  /// Unique edit token; legacy items are assigned one when next edited.
+  final String? revision;
   final Quantity quantity;
 
   /// Suggested range, if a starting estimate exists. Null means "unknown".
@@ -42,8 +46,10 @@ class CartItem {
     Quantity? rangeHigh,
     ItemPriority? priority,
     bool? quantityEdited,
+    String? revision,
   }) => CartItem(
     productId: productId,
+    revision: revision ?? this.revision,
     quantity: quantity ?? this.quantity,
     rangeLow: rangeLow ?? this.rangeLow,
     rangeHigh: rangeHigh ?? this.rangeHigh,

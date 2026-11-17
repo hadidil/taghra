@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/essentials_catalog.dart';
 import '../../data/local_store.dart';
+import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
 import '../../domain/essential.dart';
 import '../cart/cart_provider.dart';
@@ -13,8 +14,12 @@ class EssentialDecisions extends Notifier<Map<String, EssentialDecision>> {
       loadEssentialDecisions(ref.read(localStoreProvider));
 
   void _set(Map<String, EssentialDecision> next) {
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    saveEssentialDecisions(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    ref
+        .read(saveCoordinatorProvider)
+        .save(() => saveEssentialDecisions(store, next));
   }
 
   void set(String productId, EssentialDecision decision) {

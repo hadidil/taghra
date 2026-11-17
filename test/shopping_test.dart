@@ -48,22 +48,25 @@ void main() {
       );
     });
 
-    test('empty cart starts nothing and an active trip is never replaced', () {
-      final app = openApp();
-      final trips = app.read(activeTripProvider.notifier);
-      trips.start();
-      expect(app.read(activeTripProvider), isNull);
+    test(
+      'empty cart starts nothing and an active trip is never replaced',
+      () async {
+        final app = openApp();
+        final trips = app.read(activeTripProvider.notifier);
+        trips.start();
+        expect(app.read(activeTripProvider), isNull);
 
-      app.read(cartProvider.notifier).addProducts([productById('chicken')]);
-      trips.start();
-      trips.toggle('chicken');
-      app.read(cartProvider.notifier).addProducts([productById('eggs')]);
-      trips.start();
+        app.read(cartProvider.notifier).addProducts([productById('chicken')]);
+        trips.start();
+        trips.toggle('chicken');
+        app.read(cartProvider.notifier).addProducts([productById('eggs')]);
+        trips.start();
 
-      final trip = app.read(activeTripProvider)!;
-      expect(trip.lines.length, 1);
-      expect(trip.lines.single.checked, isTrue);
-    });
+        final trip = app.read(activeTripProvider)!;
+        expect(trip.lines.length, 1);
+        expect(trip.lines.single.checked, isTrue);
+      },
+    );
   });
 
   group('lines and totals', () {
@@ -116,7 +119,7 @@ void main() {
   group('finishing', () {
     test(
       'only ticked items are saved; only fully bought ones leave the cart',
-      () {
+      () async {
         final app = cartWith(['chicken', 'eggs', 'bread', 'pasta']);
         final trips = app.read(activeTripProvider.notifier);
         trips.start();
@@ -136,7 +139,7 @@ void main() {
           (l) => l.copyWith(substituteName: 'Baguette', paid: Money.parse('5')),
         );
 
-        final purchase = trips.finish(removeBoughtFromCart: true)!;
+        final purchase = (await trips.finish(removeBoughtFromCart: true))!;
 
         expect(purchase.items.map((i) => i.productId), [
           'chicken',
@@ -157,18 +160,18 @@ void main() {
       },
     );
 
-    test('the cart is left alone when the person chooses to keep it', () {
+    test('the cart is left alone when the person chooses to keep it', () async {
       final app = cartWith(['chicken', 'eggs']);
       final trips = app.read(activeTripProvider.notifier);
       trips.start();
       trips.toggle('chicken');
-      trips.finish(removeBoughtFromCart: false);
+      await trips.finish(removeBoughtFromCart: false);
 
       expect(cartIds(app), ['chicken', 'eggs']);
       expect(app.read(purchaseHistoryProvider).length, 1);
     });
 
-    test('items without a price are unknown, never zero', () {
+    test('items without a price are unknown, never zero', () async {
       final app = cartWith(['chicken', 'eggs']);
       final trips = app.read(activeTripProvider.notifier);
       trips.start();
@@ -176,18 +179,18 @@ void main() {
       trips.toggle('eggs');
       trips.updateLine('chicken', (l) => l.copyWith(paid: Money.parse('36')));
 
-      final purchase = trips.finish(removeBoughtFromCart: false)!;
+      final purchase = (await trips.finish(removeBoughtFromCart: false))!;
       expect(purchase.spent, Money.parse('36'));
       expect(purchase.itemsWithoutPrice, 1);
       expect(purchase.items[1].paid, isNull);
     });
 
-    test('nothing ticked saves nothing and keeps the trip', () {
+    test('nothing ticked saves nothing and keeps the trip', () async {
       final app = cartWith(['chicken']);
       final trips = app.read(activeTripProvider.notifier);
       trips.start();
 
-      expect(trips.finish(removeBoughtFromCart: true), isNull);
+      expect(await trips.finish(removeBoughtFromCart: true), isNull);
       expect(app.read(activeTripProvider), isNotNull);
       expect(app.read(purchaseHistoryProvider), isEmpty);
     });
@@ -206,7 +209,7 @@ void main() {
   });
 
   group('persistence', () {
-    test('an active trip survives a restart with all edits', () {
+    test('an active trip survives a restart with all edits', () async {
       final store = MemoryStore();
       final first = cartWith(['chicken', 'eggs'], store);
       final trips = first.read(activeTripProvider.notifier);
@@ -220,6 +223,8 @@ void main() {
           substituteName: 'Turkey',
         ),
       );
+
+      await Future<void>.delayed(Duration.zero);
 
       final trip = openApp(store).read(activeTripProvider)!;
       final line = trip.lines.first;
@@ -235,14 +240,16 @@ void main() {
       expect(trip.lines[1].paid, isNull);
     });
 
-    test('a finished trip survives a restart and the trip is gone', () {
+    test('a finished trip survives a restart and the trip is gone', () async {
       final store = MemoryStore();
       final first = cartWith(['chicken', 'eggs'], store);
       final trips = first.read(activeTripProvider.notifier);
       trips.start();
       trips.toggle('chicken');
       trips.updateLine('chicken', (l) => l.copyWith(paid: Money.parse('36')));
-      trips.finish(removeBoughtFromCart: true);
+      await trips.finish(removeBoughtFromCart: true);
+
+      await Future<void>.delayed(Duration.zero);
 
       final second = openApp(store);
       expect(second.read(activeTripProvider), isNull);
@@ -268,10 +275,13 @@ void main() {
       final app = cartWith(['chicken'], store);
       app.read(activeTripProvider.notifier).start();
 
+      await Future<void>.delayed(Duration.zero);
       final json =
           jsonDecode(store.read(kActiveTripKey)!) as Map<String, dynamic>;
       (json['lines'] as List).add({'bad': true});
       await store.write(kActiveTripKey, jsonEncode(json));
+
+      await Future<void>.delayed(Duration.zero);
 
       final trip = openApp(store).read(activeTripProvider)!;
       expect(trip.lines.map((l) => l.productId), ['chicken']);

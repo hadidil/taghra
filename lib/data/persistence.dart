@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import '../core/money.dart';
@@ -32,10 +31,13 @@ Map<String, Object?> _quantityToJson(Quantity q) => {
   'dimension': q.dimension.name,
 };
 
-Quantity _quantityFromJson(Map<String, dynamic> j) => Quantity.base(
-  j['amount'] as int,
-  Dimension.values.byName(j['dimension'] as String),
-);
+Quantity _quantityFromJson(Map<String, dynamic> j) {
+  if ((j['amount'] as int) < 0) throw const FormatException();
+  return Quantity.base(
+    j['amount'] as int,
+    Dimension.values.byName(j['dimension'] as String),
+  );
+}
 
 Quantity? _optionalQuantity(Object? v) =>
     v == null ? null : _quantityFromJson(_map(v));
@@ -52,23 +54,25 @@ List<T> _loadList<T>(
   if (raw == null) return [];
   try {
     final decoded = jsonDecode(raw);
-    if (decoded is! List) return [];
+    if (decoded is! List) throw const FormatException();
     final out = <T>[];
     for (final entry in decoded) {
       try {
         out.add(fromJson(_map(entry)));
       } catch (_) {
-        // Skip the unreadable entry.
+        store.reportCorruption(key);
       }
     }
     return out;
   } catch (_) {
+    store.reportCorruption(key);
     return [];
   }
 }
 
-void _save(LocalStore store, String key, Object value) {
-  unawaited(store.write(key, jsonEncode(value)));
+Future<void> _save(LocalStore store, String key, Object value) {
+  store.ensureWritable([key]);
+  return store.write(key, jsonEncode(value));
 }
 
 Map<String, T> _loadEnumMap<T extends Enum>(
@@ -81,19 +85,22 @@ Map<String, T> _loadEnumMap<T extends Enum>(
   if (raw == null) return {};
   try {
     final decoded = jsonDecode(raw);
-    if (decoded is! Map) return {};
+    if (decoded is! Map) throw const FormatException();
     final out = <String, T>{};
     decoded.forEach((k, v) {
       try {
         if (k is String && known.contains(k)) {
           out[k] = values.byName(v as String);
+        } else {
+          store.reportCorruption(key);
         }
       } catch (_) {
-        // Skip the unreadable entry.
+        store.reportCorruption(key);
       }
     });
     return out;
   } catch (_) {
+    store.reportCorruption(key);
     return {};
   }
 }
@@ -108,6 +115,7 @@ Map<String, Object?> _cartItemToJson(CartItem i) => {
   'priority': i.priority.name,
   'source': i.source.name,
   'quantityEdited': i.quantityEdited,
+  'revision': i.revision,
 };
 
 CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
@@ -118,15 +126,23 @@ CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
   priority: ItemPriority.values.byName(j['priority'] as String),
   source: ItemSource.values.byName(j['source'] as String),
   quantityEdited: j['quantityEdited'] as bool,
+  revision: j['revision'] as String?,
 );
 
-List<CartItem> loadCart(LocalStore store) => _loadList(
-  store,
-  kCartKey,
-  _cartItemFromJson,
-).where((i) => _knownProductIds.contains(i.productId)).toList();
+List<CartItem> loadCart(
+  LocalStore store,
+) => _loadList(store, kCartKey, _cartItemFromJson).where((i) {
+  if (_knownProductIds.contains(i.productId) &&
+      i.quantity.amount > 0 &&
+      (i.rangeLow == null || i.rangeLow!.dimension == i.quantity.dimension) &&
+      (i.rangeHigh == null || i.rangeHigh!.dimension == i.quantity.dimension)) {
+    return true;
+  }
+  store.reportCorruption(kCartKey);
+  return false;
+}).toList();
 
-void saveCart(LocalStore store, List<CartItem> items) =>
+Future<void> saveCart(LocalStore store, List<CartItem> items) =>
     _save(store, kCartKey, [for (final i in items) _cartItemToJson(i)]);
 
 // ---------- Product preferences ----------
@@ -139,7 +155,7 @@ Map<String, ProductPreference> loadProductPreferences(LocalStore store) =>
       _knownProductIds,
     );
 
-void saveProductPreferences(
+Future<void> saveProductPreferences(
   LocalStore store,
   Map<String, ProductPreference> prefs,
 ) => _save(store, kProductPrefsKey, {
@@ -153,17 +169,21 @@ Set<String> loadSelectedCategories(LocalStore store) {
   if (raw == null) return {};
   try {
     final decoded = jsonDecode(raw);
-    if (decoded is! List) return {};
+    if (decoded is! List) throw const FormatException();
+    if (decoded.any((v) => v is! String || !_knownCategoryIds.contains(v))) {
+      store.reportCorruption(kCategoriesKey);
+    }
     return {
       for (final v in decoded)
         if (v is String && _knownCategoryIds.contains(v)) v,
     };
   } catch (_) {
+    store.reportCorruption(kCategoriesKey);
     return {};
   }
 }
 
-void saveSelectedCategories(LocalStore store, Set<String> ids) =>
+Future<void> saveSelectedCategories(LocalStore store, Set<String> ids) =>
     _save(store, kCategoriesKey, ids.toList());
 
 // ---------- Essentials answers ----------
@@ -176,7 +196,7 @@ Map<String, EssentialDecision> loadEssentialDecisions(LocalStore store) =>
       _knownProductIds,
     );
 
-void saveEssentialDecisions(
+Future<void> saveEssentialDecisions(
   LocalStore store,
   Map<String, EssentialDecision> decisions,
 ) => _save(store, kEssentialDecisionsKey, {
@@ -190,12 +210,9 @@ String? loadPriceCity(LocalStore store) {
   return (city == null || city.isEmpty) ? null : city;
 }
 
-void savePriceCity(LocalStore store, String? city) {
-  if (city == null) {
-    unawaited(store.remove(kCityKey));
-  } else {
-    unawaited(store.write(kCityKey, city));
-  }
+Future<void> savePriceCity(LocalStore store, String? city) {
+  store.ensureWritable([kCityKey]);
+  return city == null ? store.remove(kCityKey) : store.write(kCityKey, city);
 }
 
 // ---------- Price observations ----------
@@ -227,15 +244,23 @@ PriceObservation _observationFromJson(Map<String, dynamic> j) =>
       ),
     );
 
-List<PriceObservation> loadPriceObservations(LocalStore store) => _loadList(
-  store,
-  kPricesKey,
-  _observationFromJson,
-).where((o) => _knownProductIds.contains(o.productId)).toList();
+List<PriceObservation> loadPriceObservations(LocalStore store) =>
+    _loadList(store, kPricesKey, _observationFromJson).where((o) {
+      if (_knownProductIds.contains(o.productId) &&
+          o.price.packSize.amount > 0 &&
+          o.price.price.centimes >= 0) {
+        return true;
+      }
+      store.reportCorruption(kPricesKey);
+      return false;
+    }).toList();
 
-void savePriceObservations(
+Future<void> savePriceObservations(
   LocalStore store,
   List<PriceObservation> observations,
 ) => _save(store, kPricesKey, [
   for (final o in observations) _observationToJson(o),
 ]);
+
+String encodeCart(List<CartItem> items) =>
+    jsonEncode([for (final item in items) _cartItemToJson(item)]);

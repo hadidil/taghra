@@ -72,12 +72,18 @@ void main() {
       expect(fifteen.use(now), PantryUse.stale);
     });
 
-    test('best-before: the day itself is fine, the next day is expired', () {
-      final today = entry(quantity: kg, bestBefore: DateTime(2026, 11, 8));
-      final yesterday = entry(quantity: kg, bestBefore: DateTime(2026, 11, 7));
-      expect(today.use(now), PantryUse.usable);
-      expect(yesterday.use(now), PantryUse.expired);
-    });
+    test(
+      'best-before: the day itself is fine, the next day is expired',
+      () async {
+        final today = entry(quantity: kg, bestBefore: DateTime(2026, 11, 8));
+        final yesterday = entry(
+          quantity: kg,
+          bestBefore: DateTime(2026, 11, 7),
+        );
+        expect(today.use(now), PantryUse.usable);
+        expect(yesterday.use(now), PantryUse.expired);
+      },
+    );
   });
 
   group('pantryAdjustment', () {
@@ -147,7 +153,7 @@ void main() {
       expect(app.read(pantryProvider)['chicken'], isNull);
     });
 
-    test('an entry survives a restart with every field', () {
+    test('an entry survives a restart with every field', () async {
       final store = MemoryStore();
       openApp(store)
           .read(pantryProvider.notifier)
@@ -159,6 +165,8 @@ void main() {
             ),
           );
 
+      await Future<void>.delayed(Duration.zero);
+
       final saved = openApp(store).read(pantryProvider)['chicken']!;
       expect(saved.level, StockLevel.have);
       expect(saved.quantity, Quantity.of(1.5, Unit.kg));
@@ -167,7 +175,7 @@ void main() {
       expect(saved.source, PantrySource.shoppingTrip);
     });
 
-    test('removing an entry makes the stock unknown again', () {
+    test('removing an entry makes the stock unknown again', () async {
       final store = MemoryStore();
       final app = openApp(store);
       final pantry = app.read(pantryProvider.notifier);
@@ -175,30 +183,35 @@ void main() {
       pantry.remove('chicken');
 
       expect(app.read(pantryProvider), isEmpty);
+      await Future<void>.delayed(Duration.zero);
       expect(openApp(store).read(pantryProvider), isEmpty);
     });
 
-    test('re-confirming refreshes the date, but not for out of stock', () {
-      final app = openApp();
-      final pantry = app.read(pantryProvider.notifier);
-      final old = now.subtract(const Duration(days: 30));
-      pantry.set(entry(quantity: Quantity.of(1, Unit.kg), confirmedAt: old));
-      pantry.set(entry(id: 'eggs', level: StockLevel.out, confirmedAt: old));
+    test(
+      're-confirming refreshes the date, but not for out of stock',
+      () async {
+        final app = openApp();
+        final pantry = app.read(pantryProvider.notifier);
+        final old = now.subtract(const Duration(days: 30));
+        pantry.set(entry(quantity: Quantity.of(1, Unit.kg), confirmedAt: old));
+        pantry.set(entry(id: 'eggs', level: StockLevel.out, confirmedAt: old));
 
-      pantry.reconfirm('chicken', now);
-      pantry.reconfirm('eggs', now);
+        pantry.reconfirm('chicken', now);
+        pantry.reconfirm('eggs', now);
 
-      final state = app.read(pantryProvider);
-      expect(state['chicken']!.confirmedAt.isAtSameMomentAs(now), isTrue);
-      expect(state['chicken']!.isUsable(now), isTrue);
-      expect(state['eggs']!.confirmedAt.isAtSameMomentAs(old), isTrue);
-    });
+        final state = app.read(pantryProvider);
+        expect(state['chicken']!.confirmedAt.isAtSameMomentAs(now), isTrue);
+        expect(state['chicken']!.isUsable(now), isTrue);
+        expect(state['eggs']!.confirmedAt.isAtSameMomentAs(old), isTrue);
+      },
+    );
   });
 
   group('bad data never crashes', () {
     test('unreadable data starts empty', () async {
       final store = MemoryStore();
       await store.write(kPantryKey, '{oops');
+      await Future<void>.delayed(Duration.zero);
       expect(openApp(store).read(pantryProvider), isEmpty);
     });
 
@@ -319,16 +332,18 @@ void main() {
       return app;
     }
 
-    test('the pantry is left alone unless the person chose to add', () {
+    test('the pantry is left alone unless the person chose to add', () async {
       final app = tripWithThreeItems();
-      app.read(activeTripProvider.notifier).finish(removeBoughtFromCart: false);
+      await app
+          .read(activeTripProvider.notifier)
+          .finish(removeBoughtFromCart: false);
 
       expect(app.read(pantryProvider), isEmpty);
     });
 
-    test('chosen: only ticked, non-substituted items are added', () {
+    test('chosen: only ticked, non-substituted items are added', () async {
       final app = tripWithThreeItems();
-      app
+      await app
           .read(activeTripProvider.notifier)
           .finish(removeBoughtFromCart: false, addToPantry: true);
 
@@ -341,17 +356,20 @@ void main() {
   });
 
   group('approving a pantry-adjusted quantity', () {
-    test('setQuantity applies it, marks it edited and keeps the range', () {
-      final app = openApp();
-      final cart = app.read(cartProvider.notifier);
-      cart.addProducts([productById('chicken')]);
-      cart.setQuantity('chicken', Quantity.of(400, Unit.g));
+    test(
+      'setQuantity applies it, marks it edited and keeps the range',
+      () async {
+        final app = openApp();
+        final cart = app.read(cartProvider.notifier);
+        cart.addProducts([productById('chicken')]);
+        cart.setQuantity('chicken', Quantity.of(400, Unit.g));
 
-      final i = app.read(cartProvider).single;
-      expect(i.quantity, Quantity.of(400, Unit.g));
-      expect(i.quantityEdited, isTrue);
-      expect(i.rangeLow, Quantity.of(900, Unit.g));
-    });
+        final i = app.read(cartProvider).single;
+        expect(i.quantity, Quantity.of(400, Unit.g));
+        expect(i.quantityEdited, isTrue);
+        expect(i.rangeLow, Quantity.of(900, Unit.g));
+      },
+    );
 
     test('zero and mismatched units are ignored', () {
       final app = openApp();

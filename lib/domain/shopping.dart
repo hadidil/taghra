@@ -11,9 +11,13 @@ class TripLine {
     this.checked = false,
     this.paid,
     this.substituteName,
+    this.cartRevision,
   });
 
   final String productId;
+
+  /// Null on legacy trips: removal requires explicit review.
+  final String? cartRevision;
 
   /// Snapshot of the cart quantity when the trip started.
   final Quantity planned;
@@ -46,6 +50,7 @@ class TripLine {
     bool clearSubstitute = false,
   }) => TripLine(
     productId: productId,
+    cartRevision: cartRevision,
     planned: planned,
     bought: bought ?? this.bought,
     checked: checked ?? this.checked,
@@ -78,6 +83,7 @@ class ShoppingTrip {
         TripLine(
           productId: i.productId,
           planned: i.quantity,
+          cartRevision: i.revision,
           bought: i.quantity,
         ),
     ],

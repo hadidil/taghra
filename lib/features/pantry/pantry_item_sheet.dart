@@ -89,7 +89,7 @@ class _PantryItemSheetState extends ConsumerState<PantryItemSheet> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     Quantity? quantity;
     final text = _quantity.text.trim();
     if (_level != StockLevel.out && text.isNotEmpty) {
@@ -105,7 +105,7 @@ class _PantryItemSheetState extends ConsumerState<PantryItemSheet> {
       }
     }
 
-    ref
+    final saved = await ref
         .read(pantryProvider.notifier)
         .set(
           PantryItem(
@@ -117,6 +117,11 @@ class _PantryItemSheetState extends ConsumerState<PantryItemSheet> {
             bestBefore: _level == StockLevel.out ? null : _bestBefore,
           ),
         );
+    if (!mounted) return;
+    if (!saved) {
+      setState(() => _error = 'Not saved yet. Use Retry in the save banner.');
+      return;
+    }
     Navigator.of(context).pop();
   }
 

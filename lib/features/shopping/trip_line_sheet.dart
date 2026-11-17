@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/save_coordinator.dart';
 import '../../data/seed_products.dart';
 import '../../domain/shopping.dart';
 import '../../domain/units.dart';
@@ -68,7 +69,7 @@ class _TripLineSheetState extends ConsumerState<TripLineSheet> {
     setState(() => _bought = _bought.minusFloorZero(step));
   }
 
-  void _save() {
+  Future<void> _save() async {
     final priceText = _paid.text.trim();
     Money? paid;
     if (priceText.isNotEmpty) {
@@ -93,7 +94,15 @@ class _TripLineSheetState extends ConsumerState<TripLineSheet> {
             clearSubstitute: sub.isEmpty,
           ),
         );
-    Navigator.of(context).pop();
+    try {
+      await ref.read(saveCoordinatorProvider).flush();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Not saved yet. Use Retry in the save banner.');
+      }
+      return;
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override

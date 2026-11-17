@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import '../core/money.dart';
@@ -34,6 +33,17 @@ HouseholdProfile loadProfile(LocalStore store) {
         : const HouseholdProfile().budget;
 
     final rawNote = j['restrictionsNote'];
+    bool invalidEnum(String key, List<Enum> values) =>
+        j[key] != null && !values.any((value) => value.name == j[key]);
+    if ((rawSize != null && size == null) ||
+        rawBudget is! int ||
+        rawBudget <= 0 ||
+        (rawNote != null && rawNote is! String) ||
+        invalidEnum('mealsAtHome', MealsAtHome.values) ||
+        invalidEnum('cadence', ShoppingCadence.values) ||
+        invalidEnum('restrictions', RestrictionsStatus.values)) {
+      store.reportCorruption(kProfileKey);
+    }
 
     return HouseholdProfile(
       householdSize: size,
@@ -47,23 +57,23 @@ HouseholdProfile loadProfile(LocalStore store) {
       completedSetup: j['completedSetup'] == true,
     );
   } catch (_) {
+    store.reportCorruption(kProfileKey);
     return const HouseholdProfile();
   }
 }
 
-void saveProfile(LocalStore store, HouseholdProfile p) {
-  unawaited(
-    store.write(
-      kProfileKey,
-      jsonEncode({
-        'householdSize': p.householdSize,
-        'budgetCentimes': p.budget.centimes,
-        'mealsAtHome': p.mealsAtHome?.name,
-        'cadence': p.cadence?.name,
-        'restrictions': p.restrictions.name,
-        'restrictionsNote': p.restrictionsNote,
-        'completedSetup': p.completedSetup,
-      }),
-    ),
+Future<void> saveProfile(LocalStore store, HouseholdProfile p) {
+  store.ensureWritable([kProfileKey]);
+  return store.write(
+    kProfileKey,
+    jsonEncode({
+      'householdSize': p.householdSize,
+      'budgetCentimes': p.budget.centimes,
+      'mealsAtHome': p.mealsAtHome?.name,
+      'cadence': p.cadence?.name,
+      'restrictions': p.restrictions.name,
+      'restrictionsNote': p.restrictionsNote,
+      'completedSetup': p.completedSetup,
+    }),
   );
 }

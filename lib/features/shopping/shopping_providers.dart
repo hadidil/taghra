@@ -1,22 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/local_id.dart';
 import '../../data/local_store.dart';
+import '../../data/save_coordinator.dart';
+import '../../data/purchase_completion.dart';
 import '../../data/shopping_persistence.dart';
 import '../../domain/shopping.dart';
 import '../budget/budget_providers.dart';
 import '../cart/cart_provider.dart';
 import '../pantry/pantry_providers.dart';
 
-String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
+String _newId() => newLocalId();
 
 class PurchaseHistory extends Notifier<List<Purchase>> {
   @override
   List<Purchase> build() => loadPurchases(ref.read(localStoreProvider));
 
   void add(Purchase purchase) {
+    ref.read(saveCoordinatorProvider).checkEditable();
     final next = [...state, purchase];
     state = next;
-    savePurchases(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    ref.read(saveCoordinatorProvider).save(() => savePurchases(store, next));
   }
 }
 
@@ -28,8 +33,10 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
   ShoppingTrip? build() => loadActiveTrip(ref.read(localStoreProvider));
 
   void _set(ShoppingTrip? next) {
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    saveActiveTrip(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    ref.read(saveCoordinatorProvider).save(() => saveActiveTrip(store, next));
   }
 
   /// Does nothing if a trip is already active or the cart is empty.
@@ -63,42 +70,42 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
   /// Discards the trip. The cart and saved history are untouched.
   void cancel() => _set(null);
 
-  /// Saves the confirmed purchase, then clears the trip. The record is
-  /// saved first so nothing is lost if the app stops in between.
-  /// Returns null (and changes nothing) if nothing is ticked.
-  ///
-  /// [addToPantry] is only true when the person chose it. Substituted
-  /// items are never added, because the real product is unknown.
-  Purchase? finish({
+  Future<Purchase?>? _finishing;
+
+  /// Confirmation becomes visible only after the complete transaction is saved.
+  /// On failure the exclusive queue retains the exact approved operation for Retry.
+  Future<Purchase?> finish({
     required bool removeBoughtFromCart,
     bool addToPantry = false,
   }) {
+    if (_finishing != null) return _finishing!;
     final trip = state;
-    if (trip == null || trip.checkedCount == 0) return null;
-
-    final purchase = buildPurchase(
-      trip,
-      id: _newId(),
-      completedAt: DateTime.now(),
+    final coordinator = ref.read(saveCoordinatorProvider);
+    if (trip == null || trip.checkedCount == 0 || coordinator.locked) {
+      return Future.value(null);
+    }
+    final store = ref.read(localStoreProvider);
+    final completedAt = DateTime.now();
+    Purchase? result;
+    final attempt = coordinator.save(() async {
+      result = await completePurchase(
+        store,
+        trip,
+        removeBoughtFromCart: removeBoughtFromCart,
+        addToPantry: addToPantry,
+        completedAt: completedAt,
+      );
+      ref.invalidate(cartProvider);
+      ref.invalidate(pantryProvider);
+      ref.invalidate(purchaseHistoryProvider);
+      state = loadActiveTrip(store);
+    }, exclusive: true);
+    _finishing = attempt.then((saved) => saved ? result : null).whenComplete(
+      () {
+        _finishing = null;
+      },
     );
-    ref.read(purchaseHistoryProvider.notifier).add(purchase);
-
-    if (removeBoughtFromCart) {
-      final cart = ref.read(cartProvider.notifier);
-      for (final l in trip.lines) {
-        if (l.isFullyBought) cart.remove(l.productId);
-      }
-    }
-
-    if (addToPantry) {
-      ref.read(pantryProvider.notifier).recordPurchases([
-        for (final l in trip.lines)
-          if (l.checked && l.substituteName == null) (l.productId, l.bought),
-      ], now: DateTime.now());
-    }
-
-    _set(null);
-    return purchase;
+    return _finishing!;
   }
 }
 

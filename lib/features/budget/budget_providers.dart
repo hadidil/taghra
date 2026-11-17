@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../data/local_store.dart';
+import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
 import '../../domain/budget.dart';
 import '../../domain/price_observation.dart';
@@ -18,11 +19,15 @@ class PriceCity extends Notifier<String?> {
   @override
   String? build() => loadPriceCity(ref.read(localStoreProvider));
 
-  void set(String city) {
+  Future<bool> set(String city) {
     final trimmed = city.trim();
     final next = trimmed.isEmpty ? null : trimmed;
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    savePriceCity(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    return ref
+        .read(saveCoordinatorProvider)
+        .save(() => savePriceCity(store, next));
   }
 }
 
@@ -33,10 +38,14 @@ class PriceObservations extends Notifier<List<PriceObservation>> {
   List<PriceObservation> build() =>
       loadPriceObservations(ref.read(localStoreProvider));
 
-  void add(PriceObservation observation) {
+  Future<bool> add(PriceObservation observation) {
     final next = [...state, observation];
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    savePriceObservations(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    return ref
+        .read(saveCoordinatorProvider)
+        .save(() => savePriceObservations(store, next));
   }
 }
 

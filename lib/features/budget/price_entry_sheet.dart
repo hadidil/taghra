@@ -73,7 +73,7 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     final price = _parseMoney(_price.text);
     if (price == null || price.centimes <= 0) {
       setState(() => _error = 'Enter a valid price, like 12.50');
@@ -96,8 +96,8 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
     }
 
     final store = _store.text.trim();
-    ref.read(priceCityProvider.notifier).set(city);
-    ref
+    final citySave = ref.read(priceCityProvider.notifier).set(city);
+    final priceSave = ref
         .read(priceObservationsProvider.notifier)
         .add(
           PriceObservation(
@@ -110,6 +110,12 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
             verification: VerificationStatus.userConfirmed,
           ),
         );
+    final saved = await Future.wait([citySave, priceSave]);
+    if (!mounted) return;
+    if (saved.any((value) => !value)) {
+      setState(() => _error = 'Not saved yet. Use Retry in the save banner.');
+      return;
+    }
     Navigator.of(context).pop();
   }
 

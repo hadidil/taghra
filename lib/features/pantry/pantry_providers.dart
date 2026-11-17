@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local_store.dart';
+import '../../data/save_coordinator.dart';
 import '../../data/pantry_persistence.dart';
 import '../../domain/pantry.dart';
 import '../../domain/units.dart';
@@ -11,12 +12,16 @@ class Pantry extends Notifier<Map<String, PantryItem>> {
   @override
   Map<String, PantryItem> build() => loadPantry(ref.read(localStoreProvider));
 
-  void _set(Map<String, PantryItem> next) {
+  Future<bool> _set(Map<String, PantryItem> next) {
+    ref.read(saveCoordinatorProvider).checkEditable();
     state = next;
-    savePantry(ref.read(localStoreProvider), next);
+    final store = ref.read(localStoreProvider);
+    return ref
+        .read(saveCoordinatorProvider)
+        .save(() => savePantry(store, next));
   }
 
-  void set(PantryItem item) => _set({...state, item.productId: item});
+  Future<bool> set(PantryItem item) => _set({...state, item.productId: item});
 
   /// Back to unknown.
   void remove(String productId) => _set({...state}..remove(productId));

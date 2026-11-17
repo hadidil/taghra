@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import '../core/money.dart';
@@ -34,6 +33,7 @@ Money? _moneyFromJson(Object? v) => v == null ? null : Money.centimes(v as int);
 Map<String, Object?> _lineToJson(TripLine l) => {
   'productId': l.productId,
   'planned': _quantityToJson(l.planned),
+  'cartRevision': l.cartRevision,
   'bought': _quantityToJson(l.bought),
   'checked': l.checked,
   'paidCentimes': l.paid?.centimes,
@@ -49,6 +49,7 @@ TripLine _lineFromJson(Map<String, dynamic> j) {
   return TripLine(
     productId: j['productId'] as String,
     planned: planned,
+    cartRevision: j['cartRevision'] as String?,
     bought: bought,
     checked: j['checked'] as bool,
     paid: _moneyFromJson(j['paidCentimes']),
@@ -65,9 +66,13 @@ ShoppingTrip? loadActiveTrip(LocalStore store) {
     for (final e in j['lines'] as List) {
       try {
         final line = _lineFromJson(_map(e));
-        if (_knownProductIds.contains(line.productId)) lines.add(line);
+        if (_knownProductIds.contains(line.productId)) {
+          lines.add(line);
+        } else {
+          store.reportCorruption(kActiveTripKey);
+        }
       } catch (_) {
-        // Skip the unreadable line.
+        store.reportCorruption(kActiveTripKey);
       }
     }
     if (lines.isEmpty) return null;
@@ -78,26 +83,25 @@ ShoppingTrip? loadActiveTrip(LocalStore store) {
       lines: lines,
     );
   } catch (_) {
+    store.reportCorruption(kActiveTripKey);
     return null;
   }
 }
 
-void saveActiveTrip(LocalStore store, ShoppingTrip? trip) {
-  if (trip == null) {
-    unawaited(store.remove(kActiveTripKey));
-    return;
-  }
-  unawaited(
-    store.write(
-      kActiveTripKey,
-      jsonEncode({
+String? encodeActiveTrip(ShoppingTrip? trip) => trip == null
+    ? null
+    : jsonEncode({
         'id': trip.id,
         'startedAt': trip.startedAt.toUtc().toIso8601String(),
         'budgetCentimes': trip.budget.centimes,
         'lines': [for (final l in trip.lines) _lineToJson(l)],
-      }),
-    ),
-  );
+      });
+Future<void> saveActiveTrip(LocalStore store, ShoppingTrip? trip) {
+  store.ensureWritable([kActiveTripKey]);
+  final raw = encodeActiveTrip(trip);
+  return raw == null
+      ? store.remove(kActiveTripKey)
+      : store.write(kActiveTripKey, raw);
 }
 
 // ---------- Purchase history ----------
@@ -143,24 +147,25 @@ List<Purchase> loadPurchases(LocalStore store) {
   if (raw == null) return [];
   try {
     final decoded = jsonDecode(raw);
-    if (decoded is! List) return [];
+    if (decoded is! List) throw const FormatException();
     final out = <Purchase>[];
     for (final e in decoded) {
       try {
         out.add(_purchaseFromJson(_map(e)));
       } catch (_) {
-        // Skip the unreadable record.
+        store.reportCorruption(kPurchasesKey);
       }
     }
     return out;
   } catch (_) {
+    store.reportCorruption(kPurchasesKey);
     return [];
   }
 }
 
-void savePurchases(LocalStore store, List<Purchase> purchases) => unawaited(
-  store.write(
-    kPurchasesKey,
-    jsonEncode([for (final p in purchases) _purchaseToJson(p)]),
-  ),
-);
+String encodePurchases(List<Purchase> purchases) =>
+    jsonEncode([for (final p in purchases) _purchaseToJson(p)]);
+Future<void> savePurchases(LocalStore store, List<Purchase> purchases) {
+  store.ensureWritable([kPurchasesKey]);
+  return store.write(kPurchasesKey, encodePurchases(purchases));
+}
