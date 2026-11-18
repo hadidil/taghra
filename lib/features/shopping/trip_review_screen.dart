@@ -95,7 +95,11 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Total of the prices you entered: ${trip.spent}',
+                          !trip.hasAnyPrice
+                              ? 'Actual spending unknown.'
+                              : trip.spent == null
+                              ? 'The recorded costs are too large to total.'
+                              : 'Total of the prices you entered: ${trip.spent}',
                           style: textTheme.titleMedium,
                         ),
                         if (missing > 0)

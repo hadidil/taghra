@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/planning_refresh.dart';
-import '../../app/theme.dart';
 import '../../data/quantity_rules.dart';
 import '../../data/product_catalog.dart';
 import '../../data/local_store.dart';
-import '../../domain/budget.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
 import '../../domain/quantity_engine.dart';
 import '../../domain/units.dart';
 import '../budget/budget_providers.dart';
 import '../budget/price_entry_sheet.dart';
+import '../budget/price_evidence.dart';
 import '../essentials/essentials_entry_card.dart';
 import '../pantry/pantry_entry_card.dart';
 import '../pantry/pantry_hint.dart';
@@ -108,69 +108,16 @@ class _BudgetBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(productCatalogProvider);
-    final s = ref.watch(budgetSummaryProvider);
-    final errorColor = Theme.of(context).colorScheme.error;
-
-    final (icon, color, title, body) = switch (s.status) {
-      BudgetStatus.pending => (
-        Icons.info_outline,
-        TaghraColors.sage,
-        'Budget check pending',
-        _pendingText(s),
-      ),
-      BudgetStatus.withinBudget => (
-        Icons.check_circle_outline,
-        TaghraColors.sage,
-        'Within your ${s.budget} budget',
-        'Confirmed total ${s.confirmedTotal}. Remaining ${s.remaining!}. '
-            'Every price is from the last ${s.maxAge.inDays} days.',
-      ),
-      BudgetStatus.overBudget => (
-        Icons.warning_amber_rounded,
-        errorColor,
-        'Over budget by ${s.confirmedTotal - s.budget}',
-        'Confirmed prices alone total ${s.confirmedTotal} against your '
-            '${s.budget} budget. Nothing has been changed for you. '
-            'Review flexible or optional items if you want to cut costs.',
-      ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 4),
-                Text(body),
-              ],
-            ),
-          ),
-        ],
+    final summary = ref.watch(budgetSummaryProvider);
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.account_balance_wallet_outlined),
+        title: Text(budgetStatusLabel(summary)),
+        subtitle: Text(budgetEvidenceText(summary)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push('/budget'),
       ),
     );
-  }
-
-  String _pendingText(BudgetSummary s) {
-    final missing = s.lines.length - s.confirmedCount;
-    var text =
-        '$missing of ${s.lines.length} items have no confirmed '
-        'current price, so no verified total can be shown.';
-    if (s.estimateTotal.centimes > 0) {
-      text += ' Priced so far: ${s.estimateTotal}. This is not a full total.';
-    }
-    return text;
   }
 }
 
@@ -298,12 +245,12 @@ class _CartRow extends ConsumerWidget {
             PantryHint(item: item),
             if (line != null && line.needsPackReview)
               TextButton(
-                onPressed: () => cart.setQuantity(
-                  item.productId,
-                  line.observation!.price.purchaseQuantityFor(item.quantity),
+                onPressed: () => _saveAmount(
+                  context,
+                  () => ref.read(approveWholePackProvider)(line),
                 ),
                 child: Text(
-                  'Use ${line.observation!.price.purchaseQuantityFor(item.quantity).format()} to buy whole packs',
+                  'Use ${line.selected!.purchasable.format()} to buy whole packs',
                 ),
               ),
 
@@ -312,7 +259,10 @@ class _CartRow extends ConsumerWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(_priceText(line), style: textTheme.bodyMedium),
+                    child: Text(
+                      lineEvidenceText(line),
+                      style: textTheme.bodyMedium,
+                    ),
                   ),
                   TextButton(
                     onPressed: product.accepts(item.quantity)
@@ -349,14 +299,16 @@ class _CartRow extends ConsumerWidget {
     return '${edited}Estimate: $range (${e.confidence.label}). ${e.explanation}$priority';
   }
 
-  Future<void> _useEstimate(
+  Future<void> _useEstimate(BuildContext context, Cart cart, Quantity target) =>
+      _saveAmount(context, () => cart.approveEstimate(item, target));
+
+  Future<void> _saveAmount(
     BuildContext context,
-    Cart cart,
-    Quantity target,
+    Future<bool> Function() save,
   ) async {
     String message;
     try {
-      final saved = await cart.approveEstimate(item, target);
+      final saved = await save();
       message = saved
           ? 'Cart quantity updated.'
           : 'Use Retry in the save banner.';
@@ -369,34 +321,5 @@ class _CartRow extends ConsumerWidget {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
-  }
-
-  String _date(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-  String _priceText(LineCost? l) {
-    if (l == null) return 'No price yet.';
-    final o = l.observation;
-    final saleBasis = o?.price.wholePacks == true
-        ? ' Whole-pack cost for ${o!.price.purchaseQuantityFor(l.item.quantity).format()}.'
-        : o?.price.wholePacks == null && o != null
-        ? ' Review whether this is sold loose or in whole packs.'
-        : '';
-    return switch (l.grade) {
-      PriceGrade.confirmed =>
-        '${l.cost} · ${o!.store}, ${o.city} · ${_date(o.observedAt)}$saleBasis',
-      PriceGrade.reported =>
-        'Unconfirmed price: ${l.cost} (${_date(o!.observedAt)}). '
-            'Not counted as verified.$saleBasis',
-      PriceGrade.stale =>
-        'Old price from ${_date(o!.observedAt)}: ${l.cost}. '
-            'Not counted until re-confirmed.$saleBasis',
-      PriceGrade.none => switch (l.reason) {
-        NoPriceReason.otherCityOnly => 'Prices exist only for other cities.',
-        NoPriceReason.incompatibleUnit =>
-          'The saved price uses a different unit than this quantity.',
-        _ => 'No price yet.',
-      },
-    };
   }
 }

@@ -25,11 +25,13 @@ class PackPrice {
       throw IncompatibleUnitsException(wanted.dimension, packSize.dimension);
     }
     if (wholePacks != true) return wanted;
-    return Quantity.base(
-      ((wanted.amount + packSize.amount - 1) ~/ packSize.amount) *
-          packSize.amount,
-      wanted.dimension,
-    );
+    final units = BigInt.from(wanted.amount);
+    final size = BigInt.from(packSize.amount);
+    final amount = ((units + size - BigInt.one) ~/ size) * size;
+    if (!amount.isValidInt) {
+      throw const FormatException('Purchase quantity is too large');
+    }
+    return Quantity.base(amount.toInt(), wanted.dimension);
   }
 
   /// Cost of [wanted], proportional to this pack price, rounded to the
@@ -41,9 +43,12 @@ class PackPrice {
     return _proportional(purchaseQuantityFor(wanted));
   }
 
-  Money _proportional(Quantity quantity) => Money.centimes(
-    roundedDivide(price.centimes * quantity.amount, packSize.amount),
-  );
+  Money _proportional(Quantity quantity) {
+    final numerator =
+        BigInt.from(price.centimes) * BigInt.from(quantity.amount);
+    final denominator = BigInt.from(packSize.amount);
+    return Money.exact((numerator + denominator ~/ BigInt.two) ~/ denominator);
+  }
 
   /// Price per one [unit], e.g. per kg, for comparing different pack sizes.
   Money pricePer(Unit unit) {

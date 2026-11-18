@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/local_id.dart';
+import '../../core/planning_clock.dart';
 import '../../data/local_store.dart';
 import '../../data/product_catalog.dart';
 import '../../data/save_coordinator.dart';
@@ -53,10 +54,9 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
         'Review legacy units in your cart before starting a new trip.',
       );
     }
-    if (ref
-        .read(budgetSummaryProvider)
-        .lines
-        .any((line) => line.needsPackReview)) {
+    final now = ref.read(planningClockProvider)();
+    final budget = ref.read(budgetInputsProvider).calculate(now);
+    if (budget.lines.any((line) => line.needsPackReview)) {
       throw const FormatException(
         'Review whole-pack quantities in the cart before starting a new trip.',
       );
@@ -65,8 +65,10 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
       ShoppingTrip.fromCart(
         cart,
         id: _newId(),
-        now: DateTime.now(),
-        budget: ref.read(budgetAmountProvider),
+        now: now,
+        budget: budget.budget,
+        budgetMode: budget.mode,
+        plannedCost: budget.plannedTotal,
       ),
     );
   }
@@ -102,7 +104,7 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
       return Future.value(null);
     }
     final store = ref.read(localStoreProvider);
-    final completedAt = DateTime.now();
+    final completedAt = ref.read(planningClockProvider)();
     Purchase? result;
     final attempt = coordinator.save(() async {
       result = await completePurchase(

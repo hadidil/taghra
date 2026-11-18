@@ -44,6 +44,7 @@ class _PurchaseCard extends ConsumerWidget {
     String productName(String id) => catalog.byId(id).name;
     final p = purchase;
     final missing = p.itemsWithoutPrice;
+    final actual = p.spent;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -52,7 +53,12 @@ class _PurchaseCard extends ConsumerWidget {
         collapsedShape: const Border(),
         title: Text(formatDateTime(p.completedAt)),
         subtitle: Text(
-          '${p.items.length} items · Prices you entered: ${p.spent}'
+          '${p.items.length} items · '
+          '${missing == p.items.length
+              ? 'Actual spending unknown'
+              : actual == null
+              ? 'Costs too large to total'
+              : 'Prices entered: $actual'}'
           '${missing > 0 ? ' · $missing without a price' : ''}',
         ),
         children: [

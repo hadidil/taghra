@@ -1,4 +1,5 @@
 import '../core/money.dart';
+import 'budget_mode.dart';
 import 'product.dart';
 import 'restrictions.dart';
 
@@ -88,6 +89,7 @@ class HouseholdProfile {
   const HouseholdProfile({
     this.householdSize,
     this.budget = const Money.centimes(35000),
+    this.budgetMode = BudgetMode.fixed,
     this.mealsAtHome,
     this.cadence,
     this.shoppingFrequency,
@@ -106,6 +108,24 @@ class HouseholdProfile {
 
   /// Planning limit in MAD. Default is the 350 MAD acceptance scenario.
   final Money budget;
+  final BudgetMode budgetMode;
+
+  HouseholdProfile withBudget(BudgetMode mode, Money limit) => HouseholdProfile(
+    householdSize: householdSize,
+    budget: limit,
+    budgetMode: mode,
+    mealsAtHome: mealsAtHome,
+    cadence: cadence,
+    shoppingFrequency: shoppingFrequency,
+    shoppingSource: shoppingSource,
+    consumption: consumption,
+    members: members,
+    rosterComplete: rosterComplete,
+    restrictions: restrictions,
+    restrictionsNote: restrictionsNote,
+    foodRestrictions: foodRestrictions,
+    completedSetup: completedSetup,
+  );
 
   final MealsAtHome? mealsAtHome;
   final ShoppingCadence? cadence;

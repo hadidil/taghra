@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../data/product_catalog.dart';
+import '../../domain/budget_mode.dart';
 import '../../domain/category.dart';
 import '../../domain/shopping.dart';
 import '../profile/restriction_warnings.dart';
@@ -143,7 +144,7 @@ class _TripSummary extends StatelessWidget {
     final total = trip.lines.length;
     final done = trip.checkedCount;
     final textTheme = Theme.of(context).textTheme;
-    final remaining = trip.budget - trip.spent;
+    final spent = trip.spent;
     final missing = trip.checkedWithoutPrice;
 
     return Card(
@@ -168,14 +169,17 @@ class _TripSummary extends StatelessWidget {
                 'Enter what you pay as you shop to track your budget. '
                 'Tap an item to add its price.',
               )
+            else if (spent == null)
+              const Text('The recorded costs are too large to total.')
             else ...[
-              Text('Spent so far (prices you entered): ${trip.spent}'),
-              Text(
-                remaining.isNegative
-                    ? 'Over your ${trip.budget} budget by '
-                          '${trip.spent - trip.budget}'
-                    : 'Left of your ${trip.budget} budget: $remaining',
-              ),
+              Text('Spent so far (prices you entered): $spent'),
+              if (trip.budgetMode == BudgetMode.fixed)
+                Text(
+                  spent > trip.budget
+                      ? 'Over your ${trip.budget} budget by '
+                            '${spent - trip.budget}'
+                      : 'Left of your ${trip.budget} budget: ${trip.budget - spent}',
+                ),
               if (missing > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

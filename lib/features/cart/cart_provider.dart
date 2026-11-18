@@ -125,6 +125,56 @@ class Cart extends Notifier<List<CartItem>> {
     }, exclusive: true);
   }
 
+  Future<bool> approveBudgetChange(CartItem before, CartItem after) {
+    final catalog = ref.read(productCatalogProvider);
+    final changesAmount =
+        before.quantity != after.quantity ||
+        before.productId != after.productId;
+    if (!state.contains(before) ||
+        before.priority == ItemPriority.essential ||
+        (before.quantityEdited && changesAmount) ||
+        !catalog.byId(after.productId).accepts(after.quantity) ||
+        state.any(
+          (item) =>
+              !identical(item, before) && item.productId == after.productId,
+        )) {
+      throw const FormatException(
+        'The cart changed. Review the proposal again.',
+      );
+    }
+    return _saveApproved([
+      for (final item in state)
+        if (identical(item, before))
+          after.copyWith(revision: newLocalId())
+        else
+          item,
+    ]);
+  }
+
+  Future<bool> approvePurchaseQuantity(CartItem before, Quantity quantity) {
+    if (!state.contains(before) ||
+        quantity.amount <= before.quantity.amount ||
+        quantity.dimension != before.quantity.dimension) {
+      throw const FormatException(
+        'The cart or quote changed. Review the whole-pack amount again.',
+      );
+    }
+    return _approveQuantity(before, quantity);
+  }
+
+  Future<bool> clearBudgetPriceChoice(CartItem before) {
+    if (!state.contains(before) || before.priceQuoteKey == null) {
+      throw const FormatException('The cart changed. Review the item again.');
+    }
+    return _saveApproved([
+      for (final item in state)
+        if (identical(item, before))
+          item.copyWith(clearPriceChoice: true, revision: newLocalId())
+        else
+          item,
+    ]);
+  }
+
   Future<bool> approveEstimate(CartItem preview, Quantity target) {
     final estimate = estimateFor(
       preview.productId,
@@ -230,6 +280,7 @@ class Cart extends Notifier<List<CartItem>> {
       quantityEdited: true,
       revision: newLocalId(),
       planningId: previous == null ? newLocalId() : previous.planningId,
+      priceQuoteKey: previous?.priceQuoteKey,
     );
     final planned = applyEstimates([
       item,

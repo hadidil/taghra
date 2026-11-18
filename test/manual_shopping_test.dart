@@ -231,6 +231,7 @@ void main() {
               source: PriceSource.user,
               verification: VerificationStatus.userConfirmed,
             ),
+            useCityForBudget: true,
           );
       final line = app.read(budgetSummaryProvider).lines.single;
       expect(line.cost, Money.centimes(700));
@@ -240,9 +241,7 @@ void main() {
         () => app.read(activeTripProvider.notifier).start(),
         throwsFormatException,
       );
-      app
-          .read(cartProvider.notifier)
-          .setQuantity(p.id, Quantity.of(140, Unit.g));
+      expect(await app.read(approveWholePackProvider)(line), isTrue);
       await app.read(saveCoordinatorProvider).flush();
       app.read(activeTripProvider.notifier).start();
       expect(

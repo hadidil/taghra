@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../core/money.dart';
+import '../domain/budget_mode.dart';
 import '../domain/profile.dart';
 import '../domain/restrictions.dart';
 import 'local_store.dart';
@@ -45,6 +46,7 @@ HouseholdProfile loadProfile(LocalStore store) {
         (rawNote != null && rawNote is! String) ||
         invalidEnum('mealsAtHome', MealsAtHome.values) ||
         invalidEnum('cadence', ShoppingCadence.values) ||
+        invalidEnum('budgetMode', BudgetMode.values) ||
         invalidEnum('restrictions', RestrictionsStatus.values) ||
         invalidEnum('shoppingFrequency', ShoppingFrequency.values) ||
         invalidEnum('shoppingSource', ShoppingSource.values) ||
@@ -85,6 +87,8 @@ HouseholdProfile loadProfile(LocalStore store) {
     return HouseholdProfile(
       householdSize: size,
       budget: budget,
+      budgetMode:
+          _enumOrNull(BudgetMode.values, j['budgetMode']) ?? BudgetMode.fixed,
       mealsAtHome: _enumOrNull(MealsAtHome.values, j['mealsAtHome']),
       cadence: _enumOrNull(ShoppingCadence.values, j['cadence']),
       shoppingFrequency: _enumOrNull(
@@ -153,6 +157,7 @@ List<Map<String, String?>> _encodeRestrictions(List<FoodRestriction> values) =>
 String encodeProfile(HouseholdProfile p) => jsonEncode({
   'householdSize': p.householdSize,
   'budgetCentimes': p.budget.centimes,
+  'budgetMode': p.budgetMode.name,
   'mealsAtHome': p.mealsAtHome?.name,
   'cadence': p.cadence?.name,
   'shoppingFrequency': p.shoppingFrequency?.name,

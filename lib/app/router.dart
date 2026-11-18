@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/budget/budget_screen.dart';
 import '../features/cart/cart_screen.dart';
 import '../features/essentials/essentials_check_screen.dart';
 import '../features/pantry/pantry_screen.dart';
@@ -46,6 +47,8 @@ final appRouter = GoRouter(
                     ? const CategoryGridScreen()
                     : t.$1 == 'home'
                     ? const GroceryHomeScreen()
+                    : t.$1 == 'budget'
+                    ? const BudgetScreen()
                     : Scaffold(
                         appBar: AppBar(title: Text(t.$2)),
                         body: Center(child: Text(t.$2)),

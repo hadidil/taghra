@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../core/money.dart';
+import '../domain/budget_mode.dart';
 import '../domain/shopping.dart';
 import '../domain/category.dart';
 import '../domain/units.dart';
@@ -25,7 +26,16 @@ Quantity _quantityFromJson(Object? v) {
   );
 }
 
-Money? _moneyFromJson(Object? v) => v == null ? null : Money.centimes(v as int);
+Money? _moneyFromJson(Object? value) {
+  if (value == null) return null;
+  final money = Money.centimes(value as int);
+  if (money.isNegative) throw const FormatException('Invalid spending amount');
+  return money;
+}
+
+BudgetMode _modeFromJson(Object? value) => value == null
+    ? BudgetMode.fixed
+    : BudgetMode.values.byName(value as String);
 
 // ---------- Active trip ----------
 
@@ -87,6 +97,8 @@ ShoppingTrip? loadActiveTrip(LocalStore store) {
       id: j['id'] as String,
       startedAt: DateTime.parse(j['startedAt'] as String),
       budget: Money.centimes(j['budgetCentimes'] as int),
+      budgetMode: _modeFromJson(j['budgetMode']),
+      plannedCost: _moneyFromJson(j['plannedCostCentimes']),
       lines: lines,
     );
   } catch (_) {
@@ -101,6 +113,8 @@ String? encodeActiveTrip(ShoppingTrip? trip) => trip == null
         'id': trip.id,
         'startedAt': trip.startedAt.toUtc().toIso8601String(),
         'budgetCentimes': trip.budget.centimes,
+        'budgetMode': trip.budgetMode.name,
+        'plannedCostCentimes': trip.plannedCost?.centimes,
         'lines': [for (final l in trip.lines) _lineToJson(l)],
       });
 Future<void> saveActiveTrip(LocalStore store, ShoppingTrip? trip) {
@@ -138,6 +152,8 @@ Map<String, Object?> _purchaseToJson(Purchase p) => {
   'startedAt': p.startedAt.toUtc().toIso8601String(),
   'completedAt': p.completedAt.toUtc().toIso8601String(),
   'budgetCentimes': p.budget.centimes,
+  'budgetMode': p.budgetMode.name,
+  'plannedCostCentimes': p.plannedCost?.centimes,
   'items': [for (final i in p.items) _itemToJson(i)],
   'notBought': p.notBoughtProductIds,
 };
@@ -147,6 +163,8 @@ Purchase _purchaseFromJson(Map<String, dynamic> j) => Purchase(
   startedAt: DateTime.parse(j['startedAt'] as String),
   completedAt: DateTime.parse(j['completedAt'] as String),
   budget: Money.centimes(j['budgetCentimes'] as int),
+  budgetMode: _modeFromJson(j['budgetMode']),
+  plannedCost: _moneyFromJson(j['plannedCostCentimes']),
   items: [for (final e in j['items'] as List) _itemFromJson(_map(e))],
   notBoughtProductIds: [for (final e in j['notBought'] as List) e as String],
 );

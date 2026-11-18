@@ -25,6 +25,7 @@ class CartItem {
     this.notes = '',
     this.categoryId,
     this.displayUnit,
+    this.priceQuoteKey,
   });
 
   final String productId;
@@ -38,6 +39,7 @@ class CartItem {
   final String notes;
   final String? categoryId;
   final Unit? displayUnit;
+  final String? priceQuoteKey;
   String get quantityLabel => quantity.format(unit: displayUnit);
 
   /// Suggested range, if a starting estimate exists. Null means "unknown".
@@ -62,6 +64,8 @@ class CartItem {
     String? notes,
     String? categoryId,
     Unit? displayUnit,
+    String? priceQuoteKey,
+    bool clearPriceChoice = false,
     bool clearEstimate = false,
   }) => CartItem(
     productId: productId,
@@ -76,5 +80,8 @@ class CartItem {
     notes: notes ?? this.notes,
     categoryId: categoryId ?? this.categoryId,
     displayUnit: displayUnit ?? this.displayUnit,
+    priceQuoteKey: clearPriceChoice
+        ? null
+        : priceQuoteKey ?? this.priceQuoteKey,
   );
 }

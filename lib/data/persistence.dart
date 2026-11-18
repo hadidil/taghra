@@ -7,6 +7,7 @@ import '../domain/essential.dart';
 import '../domain/pack_price.dart';
 import '../domain/price_observation.dart';
 import '../domain/product_preference.dart';
+import '../domain/profile.dart';
 import '../domain/units.dart';
 import 'local_store.dart';
 import 'product_catalog.dart';
@@ -119,6 +120,7 @@ Map<String, Object?> _cartItemToJson(CartItem i) => {
   'notes': i.notes,
   'categoryId': i.categoryId,
   'displayUnit': i.displayUnit?.name,
+  'priceQuoteKey': i.priceQuoteKey,
 };
 
 CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
@@ -136,6 +138,7 @@ CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
   displayUnit: j['displayUnit'] == null
       ? null
       : Unit.values.byName(j['displayUnit'] as String),
+  priceQuoteKey: j['priceQuoteKey'] as String?,
 );
 
 List<CartItem> loadCart(LocalStore store) {
@@ -235,6 +238,7 @@ Future<void> savePriceCity(LocalStore store, String? city) {
 // ---------- Price observations ----------
 
 Map<String, Object?> _observationToJson(PriceObservation o) => {
+  'id': o.id,
   'productId': o.productId,
   'priceCentimes': o.price.price.centimes,
   'wholePacks': o.price.wholePacks,
@@ -244,10 +248,27 @@ Map<String, Object?> _observationToJson(PriceObservation o) => {
   'observedAt': o.observedAt.toUtc().toIso8601String(),
   'source': o.source.name,
   'verification': o.verification.name,
+  'confidence': o.confidence.name,
+  'observedUnit': o.observedUnit?.name,
+  'shoppingSource': o.shoppingSource?.name,
 };
+
+DateTime _observationDate(String value) {
+  final date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})[T ]').firstMatch(value);
+  if (date == null) throw const FormatException('Invalid observation date');
+  final year = int.parse(date[1]!);
+  final month = int.parse(date[2]!);
+  final day = int.parse(date[3]!);
+  final calendar = DateTime.utc(year, month, day);
+  if (calendar.year != year || calendar.month != month || calendar.day != day) {
+    throw const FormatException('Invalid observation date');
+  }
+  return DateTime.parse(value);
+}
 
 PriceObservation _observationFromJson(Map<String, dynamic> j) =>
     PriceObservation(
+      id: j['id'] as String?,
       productId: j['productId'] as String,
       price: PackPrice(
         price: Money.centimes(j['priceCentimes'] as int),
@@ -256,30 +277,53 @@ PriceObservation _observationFromJson(Map<String, dynamic> j) =>
       ),
       store: j['store'] as String,
       city: j['city'] as String,
-      observedAt: DateTime.parse(j['observedAt'] as String),
+      observedAt: _observationDate(j['observedAt'] as String),
       source: PriceSource.values.byName(j['source'] as String),
       verification: VerificationStatus.values.byName(
         j['verification'] as String,
       ),
+      confidence: j['confidence'] == null
+          ? null
+          : PriceConfidence.values.byName(j['confidence'] as String),
+      observedUnit: j['observedUnit'] == null
+          ? null
+          : Unit.values.byName(j['observedUnit'] as String),
+      shoppingSource: j['shoppingSource'] == null
+          ? null
+          : ShoppingSource.values.byName(j['shoppingSource'] as String),
     );
 
-List<PriceObservation> loadPriceObservations(LocalStore store) =>
-    _loadList(store, kPricesKey, _observationFromJson).where((o) {
-      if (knownProductIds(store).contains(o.productId) &&
-          o.price.packSize.amount > 0 &&
-          o.price.price.centimes >= 0) {
-        return true;
-      }
-      store.reportCorruption(kPricesKey);
-      return false;
-    }).toList();
+List<PriceObservation> loadPriceObservations(LocalStore store) {
+  final rows = _loadList(store, kPricesKey, _observationFromJson);
+  if (rows.isEmpty) return rows;
+  final known = knownProductIds(store);
+  final ids = <String, int>{};
+  for (final row in rows) {
+    if (row.id case final id?) {
+      ids.update(id, (count) => count + 1, ifAbsent: () => 1);
+    }
+  }
+  return rows.where((quote) {
+    final id = quote.id;
+    if (known.contains(quote.productId) &&
+        (id == null || (id.trim().isNotEmpty && ids[id] == 1))) {
+      return true;
+    }
+    store.reportCorruption(kPricesKey);
+    return false;
+  }).toList();
+}
 
 Future<void> savePriceObservations(
   LocalStore store,
   List<PriceObservation> observations,
-) => _save(store, kPricesKey, [
-  for (final o in observations) _observationToJson(o),
-]);
+) {
+  store.ensureWritable([kPricesKey]);
+  return store.write(kPricesKey, encodePriceObservations(observations));
+}
+
+String encodePriceObservations(List<PriceObservation> observations) =>
+    jsonEncode([for (final o in observations) _observationToJson(o)]);
 
 String encodeCart(List<CartItem> items) =>
     jsonEncode([for (final item in items) _cartItemToJson(item)]);

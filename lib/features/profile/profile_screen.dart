@@ -77,11 +77,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       setState(() => _error = 'Enter your budget in MAD, like 350');
       return;
     }
-    if (budget.centimes > 10000000) {
-      setState(() => _error = 'That budget looks too large. Check the amount.');
-      return;
-    }
-
     setState(() {
       _error = null;
       _saving = true;
@@ -94,6 +89,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             HouseholdProfile(
               householdSize: _size,
               budget: budget,
+              budgetMode: ref.read(profileProvider).budgetMode,
               mealsAtHome: _meals,
               cadence: _cadence,
               shoppingFrequency: _frequency,

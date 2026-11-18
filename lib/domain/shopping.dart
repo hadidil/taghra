@@ -1,4 +1,5 @@
 import '../core/money.dart';
+import 'budget_mode.dart';
 import 'cart_item.dart';
 import 'units.dart';
 
@@ -73,6 +74,8 @@ class ShoppingTrip {
     required this.startedAt,
     required this.budget,
     required this.lines,
+    this.budgetMode = BudgetMode.fixed,
+    this.plannedCost,
   });
 
   factory ShoppingTrip.fromCart(
@@ -80,10 +83,14 @@ class ShoppingTrip {
     required String id,
     required DateTime now,
     required Money budget,
+    BudgetMode budgetMode = BudgetMode.fixed,
+    Money? plannedCost,
   }) => ShoppingTrip(
     id: id,
     startedAt: now,
     budget: budget,
+    budgetMode: budgetMode,
+    plannedCost: plannedCost,
     lines: [
       for (final i in cart)
         TripLine(
@@ -102,22 +109,25 @@ class ShoppingTrip {
 
   /// The budget when the trip started.
   final Money budget;
+  final BudgetMode budgetMode;
+  final Money? plannedCost;
   final List<TripLine> lines;
 
-  ShoppingTrip withLines(List<TripLine> next) =>
-      ShoppingTrip(id: id, startedAt: startedAt, budget: budget, lines: next);
+  ShoppingTrip withLines(List<TripLine> next) => ShoppingTrip(
+    id: id,
+    startedAt: startedAt,
+    budget: budget,
+    lines: next,
+    budgetMode: budgetMode,
+    plannedCost: plannedCost,
+  );
 
   int get checkedCount => lines.where((l) => l.checked).length;
 
   /// Sum of prices entered for ticked lines only.
-  Money get spent {
-    var total = Money.zero;
-    for (final l in lines) {
-      final p = l.paid;
-      if (l.checked && p != null) total = total + p;
-    }
-    return total;
-  }
+  Money? get spent => Money.sumExact(
+    lines.where((line) => line.checked).map((line) => line.paid).nonNulls,
+  );
 
   int get checkedWithoutPrice =>
       lines.where((l) => l.checked && l.paid == null).length;
@@ -155,25 +165,22 @@ class Purchase {
     required this.budget,
     required this.items,
     required this.notBoughtProductIds,
+    this.budgetMode = BudgetMode.fixed,
+    this.plannedCost,
   });
 
   final String id;
   final DateTime startedAt;
   final DateTime completedAt;
   final Money budget;
+  final BudgetMode budgetMode;
+  final Money? plannedCost;
   final List<PurchaseItem> items;
   final List<String> notBoughtProductIds;
 
   /// Sum of the prices that were entered. Items without a price add nothing
   /// here, and are counted in [itemsWithoutPrice] instead.
-  Money get spent {
-    var total = Money.zero;
-    for (final i in items) {
-      final p = i.paid;
-      if (p != null) total = total + p;
-    }
-    return total;
-  }
+  Money? get spent => Money.sumExact(items.map((item) => item.paid).nonNulls);
 
   int get itemsWithoutPrice => items.where((i) => i.paid == null).length;
 }
@@ -189,6 +196,8 @@ Purchase buildPurchase(
   startedAt: trip.startedAt,
   completedAt: completedAt,
   budget: trip.budget,
+  budgetMode: trip.budgetMode,
+  plannedCost: trip.plannedCost,
   items: [
     for (final l in trip.lines)
       if (l.checked)

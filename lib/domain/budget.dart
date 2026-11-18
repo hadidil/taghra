@@ -1,12 +1,11 @@
 import '../core/money.dart';
+import 'budget_mode.dart';
 import 'cart_item.dart';
 import 'price_observation.dart';
 import 'product.dart';
+import 'profile.dart';
+import 'units.dart';
 
-/// confirmed: fresh, same city, verified or user-confirmed.
-/// reported: fresh but unverified, or no city set.
-/// stale: older than the freshness limit.
-/// none: no usable price.
 enum PriceGrade { confirmed, reported, stale, none }
 
 enum NoPriceReason {
@@ -14,30 +13,73 @@ enum NoPriceReason {
   otherCityOnly,
   incompatibleUnit,
   invalidProduct,
+  invalidObservation,
+  futureObservation,
+  selectedOfferUnavailable,
+  amountTooLarge,
 }
 
-enum BudgetStatus { pending, withinBudget, overBudget }
+enum BudgetStatus { pending, withinBudget, overBudget, variesByOffer, complete }
+
+class PricedOffer {
+  const PricedOffer(this.observation, this.cost, this.purchasable);
+
+  final PriceObservation observation;
+  final Money cost;
+  final Quantity purchasable;
+
+  static PricedOffer? forQuantity(
+    PriceObservation observation,
+    Quantity wanted,
+  ) {
+    if (observation.price.wholePacks == null) return null;
+    try {
+      return PricedOffer(
+        observation,
+        observation.price.costFor(wanted),
+        observation.price.purchaseQuantityFor(wanted),
+      );
+    } on FormatException {
+      return null;
+    } on IncompatibleUnitsException {
+      return null;
+    }
+  }
+}
 
 class LineCost {
   const LineCost({
     required this.item,
     required this.grade,
-    this.cost,
+    this.selected,
     this.observation,
     this.reason,
+    this.offers = const [],
   });
 
   final CartItem item;
   final PriceGrade grade;
-  final Money? cost;
+  final PricedOffer? selected;
   final PriceObservation? observation;
   final NoPriceReason? reason;
 
-  /// A whole-pack quote can change feasible purchase quantity, but never
-  /// authorizes changing the user's cart or pantry amount by itself.
+  /// Fresh and reliable alternatives for this exact product and quantity.
+  final List<PricedOffer> offers;
+  Money? get cost => selected?.cost;
+
   bool get needsPackReview =>
-      observation?.price.wholePacks == true &&
-      observation!.price.purchaseQuantityFor(item.quantity) != item.quantity;
+      grade == PriceGrade.confirmed &&
+      selected != null &&
+      selected!.purchasable != item.quantity;
+
+  Iterable<Money> get eligibleCosts sync* {
+    if (grade != PriceGrade.confirmed) return;
+    if (item.priceQuoteKey != null) {
+      yield cost!;
+    } else {
+      yield* offers.map((offer) => offer.cost);
+    }
+  }
 }
 
 class BudgetSummary {
@@ -47,36 +89,55 @@ class BudgetSummary {
     required this.lines,
     required this.confirmedTotal,
     required this.estimateTotal,
+    required this.reportedTotal,
+    required this.observedLow,
+    required this.observedHigh,
     required this.maxAge,
+    required this.mode,
+    required this.totalOverflow,
   });
 
   final Money budget;
   final BudgetStatus status;
   final List<LineCost> lines;
-
-  /// Sum of confirmed prices only.
   final Money confirmedTotal;
 
-  /// Sum of every price we have, including stale and unconfirmed ones.
-  /// Never present this as a full or verified total.
+  /// Includes historical prices for existing callers. Use [reportedTotal] for a current estimate.
   final Money estimateTotal;
-
+  final Money reportedTotal;
+  final Money observedLow;
+  final Money observedHigh;
   final Duration maxAge;
-
-  /// Null while the status is pending: no honest remaining amount exists.
-  Money? get remaining =>
-      status == BudgetStatus.pending ? null : budget - confirmedTotal;
-
+  final BudgetMode mode;
+  final bool totalOverflow;
   int get confirmedCount =>
-      lines.where((l) => l.grade == PriceGrade.confirmed).length;
+      lines.where((line) => line.grade == PriceGrade.confirmed).length;
+  int get unknownCount => lines
+      .where(
+        (line) =>
+            line.grade != PriceGrade.confirmed &&
+            (line.grade != PriceGrade.reported || line.cost == null),
+      )
+      .length;
+  int get estimatedCount => lines
+      .where((line) => line.grade == PriceGrade.reported && line.cost != null)
+      .length;
+  bool get hasCompleteEvidence =>
+      !totalOverflow && lines.isNotEmpty && confirmedCount == lines.length;
+  Money? get plannedTotal => hasCompleteEvidence ? confirmedTotal : null;
 
-  LineCost? lineFor(String productId) {
-    for (final l in lines) {
-      if (l.item.productId == productId) return l;
-    }
-    return null;
-  }
+  Money? get remaining =>
+      mode == BudgetMode.fixed &&
+          (status == BudgetStatus.withinBudget ||
+              status == BudgetStatus.overBudget)
+      ? budget - confirmedTotal
+      : null;
+
+  LineCost? lineFor(String productId) =>
+      lines.where((line) => line.item.productId == productId).firstOrNull;
 }
+
+const kPriceMaxAge = Duration(days: 14);
 
 BudgetSummary calculateBudget({
   required List<CartItem> items,
@@ -84,87 +145,203 @@ BudgetSummary calculateBudget({
   required Money budget,
   required DateTime now,
   String? city,
-  Duration maxAge = const Duration(days: 14),
+  Duration maxAge = kPriceMaxAge,
   Map<String, Product>? products,
+  BudgetMode mode = BudgetMode.fixed,
+  ShoppingSource? preferredSource,
 }) {
-  final cityKey = city == null ? null : normalizeText(city);
-
-  PriceGrade gradeOf(PriceObservation o) {
-    if (!o.isFresh(now, maxAge)) return PriceGrade.stale;
-    if (o.price.wholePacks == null) return PriceGrade.reported;
-    if (o.isReliableSource && cityKey != null) return PriceGrade.confirmed;
-    return PriceGrade.reported;
+  final normalizedCity = normalizeText(city ?? '');
+  final byProduct = <String, List<PriceObservation>>{};
+  for (final evidence in observations) {
+    byProduct.putIfAbsent(evidence.productId, () => []).add(evidence);
   }
+  final lines = [
+    for (final item in items)
+      _costLine(
+        item,
+        byProduct[item.productId] ?? const [],
+        normalizedCity,
+        now,
+        maxAge,
+        products,
+        preferredSource,
+      ),
+  ];
+  final confirmed = Money.sumExact(
+    lines
+        .where((line) => line.grade == PriceGrade.confirmed)
+        .map((line) => line.cost!),
+  );
+  final estimate = Money.sumExact(lines.map((line) => line.cost).nonNulls);
+  final reported = Money.sumExact(
+    lines
+        .where((line) => line.grade == PriceGrade.reported)
+        .map((line) => line.cost)
+        .nonNulls,
+  );
 
-  LineCost costLine(CartItem item) {
-    LineCost none(NoPriceReason reason) =>
-        LineCost(item: item, grade: PriceGrade.none, reason: reason);
-
-    if (products != null &&
-        !(products[item.productId]?.accepts(item.quantity) ?? false)) {
-      return none(NoPriceReason.invalidProduct);
-    }
-
-    final forProduct = observations
-        .where((o) => o.productId == item.productId)
-        .toList();
-    if (forProduct.isEmpty) return none(NoPriceReason.noObservation);
-
-    final inCity = cityKey == null
-        ? forProduct
-        : forProduct.where((o) => normalizeText(o.city) == cityKey).toList();
-    if (inCity.isEmpty) return none(NoPriceReason.otherCityOnly);
-
-    final compatible = inCity
-        .where((o) => o.price.packSize.dimension == item.quantity.dimension)
-        .toList();
-    if (compatible.isEmpty) return none(NoPriceReason.incompatibleUnit);
-
-    // Best grade first; within a grade, the most recent observation.
-    final graded = [for (final o in compatible) (o, gradeOf(o))];
-    graded.sort((a, b) {
-      final byGrade = a.$2.index.compareTo(b.$2.index);
-      if (byGrade != 0) return byGrade;
-      return b.$1.observedAt.compareTo(a.$1.observedAt);
-    });
-    final best = graded.first;
-
-    return LineCost(
-      item: item,
-      grade: best.$2,
-      cost: best.$1.price.costFor(item.quantity),
-      observation: best.$1,
-    );
-  }
-
-  final lines = [for (final i in items) costLine(i)];
-
-  var confirmed = Money.zero;
-  var estimate = Money.zero;
-  for (final l in lines) {
-    final c = l.cost;
-    if (c == null) continue;
-    estimate = estimate + c;
-    if (l.grade == PriceGrade.confirmed) confirmed = confirmed + c;
-  }
-
-  final BudgetStatus status;
-  if (lines.isEmpty) {
-    status = BudgetStatus.pending;
-  } else if (confirmed > budget) {
-    status = BudgetStatus.overBudget;
-  } else if (lines.every((l) => l.grade == PriceGrade.confirmed)) {
-    status = BudgetStatus.withinBudget;
-  } else {
-    status = BudgetStatus.pending;
-  }
+  Money? bound({required bool lower}) => Money.sumExact(
+    lines.map((line) {
+      final ordered = line.eligibleCosts.toList()..sort();
+      if (ordered.isEmpty) return Money.zero;
+      return lower ? ordered.first : ordered.last;
+    }),
+  );
+  final low = bound(lower: true);
+  final high = bound(lower: false);
+  final overflow =
+      confirmed == null || reported == null || low == null || high == null;
+  final complete =
+      lines.isNotEmpty &&
+      lines.every((line) => line.grade == PriceGrade.confirmed);
+  final status = switch (mode) {
+    _ when overflow => BudgetStatus.pending,
+    BudgetMode.fixed when low > budget => BudgetStatus.overBudget,
+    BudgetMode.fixed when complete && high.compareTo(budget) <= 0 =>
+      BudgetStatus.withinBudget,
+    BudgetMode.fixed when complete => BudgetStatus.variesByOffer,
+    BudgetMode.minimize ||
+    BudgetMode.estimate when complete => BudgetStatus.complete,
+    _ => BudgetStatus.pending,
+  };
 
   return BudgetSummary(
     budget: budget,
     status: status,
     lines: lines,
-    confirmedTotal: confirmed,
-    estimateTotal: estimate,
+    confirmedTotal: confirmed ?? Money.zero,
+    estimateTotal: estimate ?? Money.zero,
+    reportedTotal: reported ?? Money.zero,
+    observedLow: low ?? Money.zero,
+    observedHigh: high ?? Money.zero,
     maxAge: maxAge,
+    mode: mode,
+    totalOverflow: overflow,
+  );
+}
+
+LineCost _costLine(
+  CartItem item,
+  List<PriceObservation> observations,
+  String city,
+  DateTime now,
+  Duration maxAge,
+  Map<String, Product>? products,
+  ShoppingSource? preferredSource,
+) {
+  LineCost none(NoPriceReason reason, {List<PricedOffer> offers = const []}) =>
+      LineCost(
+        item: item,
+        grade: PriceGrade.none,
+        reason: reason,
+        offers: offers,
+      );
+
+  final product = products?[item.productId];
+  if (item.quantity.amount <= 0 ||
+      (products != null && product?.accepts(item.quantity) != true)) {
+    return none(NoPriceReason.invalidProduct);
+  }
+  if (observations.isEmpty) return none(NoPriceReason.noObservation);
+  final local = observations
+      .where((o) => city.isEmpty || normalizeText(o.city) == city)
+      .toList();
+  if (local.isEmpty) return none(NoPriceReason.otherCityOnly);
+  final compatible = local
+      .where(
+        (o) =>
+            o.price.packSize.dimension == item.quantity.dimension &&
+            (product == null || o.fitsProduct(product)),
+      )
+      .toList();
+  if (compatible.isEmpty) return none(NoPriceReason.incompatibleUnit);
+  final valid = compatible.where((o) => o.hasValidMetadata).toList();
+  if (valid.isEmpty) return none(NoPriceReason.invalidObservation);
+  final dated = valid.where((o) => !o.observedAt.isAfter(now)).toList();
+  if (dated.isEmpty) return none(NoPriceReason.futureObservation);
+
+  PriceGrade grade(PriceObservation o) {
+    if (!o.isFresh(now, maxAge)) return PriceGrade.stale;
+    if (city.isNotEmpty && o.isReliableSource && o.price.wholePacks != null) {
+      return PriceGrade.confirmed;
+    }
+    return PriceGrade.reported;
+  }
+
+  int compare(PriceObservation a, PriceObservation b) {
+    final byGrade = grade(a).index.compareTo(grade(b).index);
+    if (byGrade != 0) return byGrade;
+    final byBasis = (b.price.wholePacks == null ? 0 : 1).compareTo(
+      a.price.wholePacks == null ? 0 : 1,
+    );
+    if (byBasis != 0) return byBasis;
+    final byConfidence = b.confidence.index.compareTo(a.confidence.index);
+    if (byConfidence != 0) return byConfidence;
+    if (preferredSource != null) {
+      final bySource = (b.shoppingSource == preferredSource ? 1 : 0).compareTo(
+        a.shoppingSource == preferredSource ? 1 : 0,
+      );
+      if (bySource != 0) return bySource;
+    }
+    final byDate = b.observedAt.compareTo(a.observedAt);
+    return byDate != 0 ? byDate : a.key.compareTo(b.key);
+  }
+
+  dated.sort(compare);
+  final activeOffers = <Object, PricedOffer>{};
+  for (final o in dated) {
+    if (grade(o) != PriceGrade.confirmed) continue;
+    final offer = PricedOffer.forQuantity(o, item.quantity);
+    final prior = activeOffers[o.offerIdentity];
+    if (offer != null &&
+        (prior == null || o.observedAt.isAfter(prior.observation.observedAt))) {
+      activeOffers[o.offerIdentity] = offer;
+    }
+  }
+  final offers = activeOffers.values.toList()
+    ..sort((a, b) => compare(a.observation, b.observation));
+  final pin = item.priceQuoteKey;
+  if (pin != null) {
+    final selected = dated.where((o) => o.key == pin).firstOrNull;
+    if (selected == null) {
+      return none(NoPriceReason.selectedOfferUnavailable, offers: offers);
+    }
+    final current = activeOffers[selected.offerIdentity];
+    if (current != null &&
+        current.observation.key != pin &&
+        grade(selected) == PriceGrade.confirmed) {
+      return none(NoPriceReason.selectedOfferUnavailable, offers: offers);
+    }
+    final cost = PricedOffer.forQuantity(selected, item.quantity);
+    if (grade(selected) == PriceGrade.confirmed && cost == null) {
+      return none(NoPriceReason.amountTooLarge, offers: offers);
+    }
+    return LineCost(
+      item: item,
+      grade: grade(selected),
+      selected: cost,
+      observation: selected,
+      offers: offers,
+    );
+  }
+  final best = offers.firstOrNull;
+  if (best != null) {
+    return LineCost(
+      item: item,
+      grade: PriceGrade.confirmed,
+      selected: best,
+      observation: best.observation,
+      offers: offers,
+    );
+  }
+  final fallback = dated
+      .where((o) => grade(o) != PriceGrade.confirmed)
+      .firstOrNull;
+  if (fallback == null) return none(NoPriceReason.amountTooLarge);
+  return LineCost(
+    item: item,
+    grade: grade(fallback),
+    observation: fallback,
+    selected: PricedOffer.forQuantity(fallback, item.quantity),
   );
 }
