@@ -1,21 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../app/theme.dart';
-import '../../data/seed_products.dart';
-import '../../domain/category.dart';
-import '../../domain/product.dart';
-import '../../domain/product_preference.dart';
-import 'product_preferences.dart';
-import 'selected_categories.dart';
-
 import 'package:go_router/go_router.dart';
 
+import '../../data/product_catalog.dart';
+import '../../data/save_coordinator.dart';
+import '../../domain/category.dart';
 import '../cart/cart_provider.dart';
+import '../cart/manual_item_sheet.dart';
+import 'current_selection.dart';
+import 'grocery_shortcuts.dart';
+import 'selected_categories.dart';
 
 class ProductSelectionScreen extends ConsumerStatefulWidget {
   const ProductSelectionScreen({super.key});
-
   @override
   ConsumerState<ProductSelectionScreen> createState() =>
       _ProductSelectionScreenState();
@@ -24,57 +21,112 @@ class ProductSelectionScreen extends ConsumerStatefulWidget {
 class _ProductSelectionScreenState
     extends ConsumerState<ProductSelectionScreen> {
   String _query = '';
-
+  bool _saving = false;
   @override
   Widget build(BuildContext context) {
-    final selectedCats = ref.watch(selectedCategoriesProvider);
-    final prefs = ref.watch(productPreferencesProvider);
-    final candidates = kSeedProducts.where((p) {
-      final pref = prefs[p.id];
-      return pref == ProductPreference.buyRegularly ||
-          pref == ProductPreference.buyOccasionally;
-    }).toList();
+    final categories = ref.watch(selectedCategoriesProvider);
+    final catalog = ref.watch(productCatalogProvider);
+    final selected = ref.watch(currentSelectionProvider);
+    final cart = ref.watch(cartProvider);
+    final inCart = {for (final item in cart) item.productId};
+    final candidates = visibleSelection(
+      catalog.products,
+      categories,
+      selected,
+    ).where((product) => !inCart.contains(product.id)).toList();
     final sections = <Widget>[];
-    for (final c in kCategories.where((c) => selectedCats.contains(c.id))) {
-      final products = kSeedProducts
-          .where((p) => p.categoryId == c.id && p.matches(_query))
-          .toList();
+    for (final category in kCategories.where(
+      (c) => categories.isEmpty || categories.contains(c.id),
+    )) {
+      final products = catalog.products.where(
+        (p) => p.categoryId == category.id && p.matches(_query),
+      );
       if (products.isEmpty) continue;
-      sections.add(_SectionHeader(c.name));
-      for (final p in products) {
-        sections.add(_ProductRow(product: p, preference: prefs[p.id]));
+      sections.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          child: Text(
+            category.name,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+      );
+      for (final product in products) {
+        final existing = cart.where((i) => i.productId == product.id);
+        sections.add(
+          Card(
+            child: Row(
+              children: [
+                Expanded(
+                  child: CheckboxListTile(
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(product.name),
+                    subtitle: Text(
+                      inCart.contains(product.id)
+                          ? 'In cart: ${existing.first.quantityLabel}'
+                          : 'Buy in ${product.defaultUnit.label}',
+                    ),
+                    value:
+                        inCart.contains(product.id) ||
+                        selected.contains(product.id),
+                    onChanged: inCart.contains(product.id)
+                        ? null
+                        : (_) => ref
+                              .read(currentSelectionProvider.notifier)
+                              .toggle(product.id),
+                  ),
+                ),
+                IconButton(
+                  tooltip: inCart.contains(product.id)
+                      ? 'Edit ${product.name}'
+                      : 'Set quantity for ${product.name}',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => showManualItemSheet(
+                    context,
+                    product: product,
+                    item: existing.isEmpty ? null : existing.first,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       }
     }
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose your products')),
+      appBar: AppBar(
+        title: const Text('Choose groceries'),
+        actions: const [GroceryShortcuts()],
+      ),
       body: Column(
         children: [
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Choose items for this cart. Saved preferences are not changed.',
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: 'Search: English, Français, العربية, Darija',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: TaghraColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: TaghraColors.border),
-                ),
+              key: const Key('product-search'),
+              onChanged: (value) => setState(() => _query = value),
+              decoration: const InputDecoration(
+                labelText: 'Search products and multilingual aliases',
+                prefixIcon: Icon(Icons.search),
               ),
             ),
+          ),
+          TextButton.icon(
+            onPressed: () => showAddCartItem(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Add custom item or pack variant'),
           ),
           Expanded(
             child: sections.isEmpty
                 ? const Center(child: Text('No products found.'))
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: sections,
                   ),
           ),
@@ -83,97 +135,35 @@ class _ProductSelectionScreenState
               padding: const EdgeInsets.all(16),
               child: SizedBox(
                 width: double.infinity,
-                height: 52,
                 child: FilledButton(
-                  onPressed: candidates.isEmpty
+                  onPressed: candidates.isEmpty || _saving
                       ? null
-                      : () {
+                      : () async {
+                          setState(() => _saving = true);
                           ref
                               .read(cartProvider.notifier)
                               .addProducts(candidates);
-                          context.push('/shop/cart');
+                          try {
+                            await ref.read(saveCoordinatorProvider).flush();
+                            if (!context.mounted) return;
+                            ref
+                                .read(currentSelectionProvider.notifier)
+                                .removeAll(candidates.map((p) => p.id));
+                            await ref.read(saveCoordinatorProvider).flush();
+                            if (context.mounted) context.push('/shop/cart');
+                          } catch (_) {
+                            /* The global save banner owns retry and recovery. */
+                          }
+                          if (mounted) setState(() => _saving = false);
                         },
-                  child: Text('Add ${candidates.length} to cart'),
+                  child: Text(
+                    _saving ? 'Saving...' : 'Add ${candidates.length} to cart',
+                  ),
                 ),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
-
-class _ProductRow extends ConsumerWidget {
-  const _ProductRow({required this.product, required this.preference});
-
-  final Product product;
-  final ProductPreference? preference;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        minVerticalPadding: 12,
-        title: Text(product.name),
-        subtitle: Text(preference?.label ?? 'Not set'),
-        trailing: preference == null
-            ? const Icon(Icons.chevron_right)
-            : const Icon(Icons.check_circle, color: TaghraColors.sage),
-        onTap: () => _openSheet(context, ref),
-      ),
-    );
-  }
-
-  void _openSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                product.name,
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
-            ),
-            for (final option in ProductPreference.values)
-              ListTile(
-                title: Text(option.label),
-                trailing: option == preference
-                    ? const Icon(Icons.check, color: TaghraColors.sage)
-                    : null,
-                onTap: () {
-                  ref
-                      .read(productPreferencesProvider.notifier)
-                      .set(product.id, option);
-                  Navigator.pop(sheetContext);
-                },
-              ),
-            ListTile(
-              title: const Text('Clear (not set)'),
-              onTap: () {
-                ref.read(productPreferencesProvider.notifier).clear(product.id);
-                Navigator.pop(sheetContext);
-              },
-            ),
-          ],
-        ),
       ),
     );
   }

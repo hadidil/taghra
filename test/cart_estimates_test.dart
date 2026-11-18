@@ -103,7 +103,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final rice = itemOf(app, 'rice');
-      expect(rice.quantity, Quantity.of(1, Unit.each));
+      expect(rice.quantity, Quantity.of(1, Unit.kg));
       expect(rice.rangeLow, isNull);
     },
   );

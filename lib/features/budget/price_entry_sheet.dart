@@ -39,6 +39,7 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
   late final TextEditingController _city;
   late Unit _unit;
   String? _error;
+  late bool _wholePacks;
 
   List<Unit> get _units => Unit.values
       .where((u) => u.dimension == widget.item.quantity.dimension)
@@ -47,6 +48,7 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
   @override
   void initState() {
     super.initState();
+    _wholePacks = widget.product.form == ProductForm.sealedPack;
     _city = TextEditingController(text: ref.read(priceCityProvider) ?? '');
     final dimension = widget.item.quantity.dimension;
     _unit = switch (dimension) {
@@ -79,14 +81,15 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
       setState(() => _error = 'Enter a valid price, like 12.50');
       return;
     }
-    final amount = double.tryParse(_amount.text.trim().replaceAll(',', '.'));
-    if (amount == null || amount <= 0) {
-      setState(() => _error = 'Enter the quantity this price is for, like 1');
+    if (!widget.product.accepts(widget.item.quantity)) {
+      setState(() => _error = 'Review this product unit in the cart first.');
       return;
     }
-    final packSize = Quantity.of(amount, _unit);
-    if (packSize.amount <= 0) {
-      setState(() => _error = 'That quantity is too small');
+    Quantity packSize;
+    try {
+      packSize = Quantity.parse(_amount.text, _unit);
+    } on FormatException catch (error) {
+      setState(() => _error = error.message);
       return;
     }
     final city = _city.text.trim();
@@ -102,7 +105,11 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
         .add(
           PriceObservation(
             productId: widget.product.id,
-            price: PackPrice(price: price, packSize: packSize),
+            price: PackPrice(
+              price: price,
+              packSize: packSize,
+              wholePacks: _wholePacks,
+            ),
             store: store.isEmpty ? 'Store not given' : store,
             city: city,
             observedAt: DateTime.now(),
@@ -148,10 +155,14 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
           ),
           const SizedBox(height: 12),
           TextField(
+            key: const Key('price-quantity'),
             controller: _amount,
+            readOnly: widget.product.form == ProductForm.sealedPack,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'This price is for how much?',
+            decoration: InputDecoration(
+              labelText: widget.product.form == ProductForm.sealedPack
+                  ? 'Price for one whole pack'
+                  : 'This price is for how much?',
               border: OutlineInputBorder(),
             ),
           ),
@@ -163,10 +174,30 @@ class _PriceEntrySheetState extends ConsumerState<PriceEntrySheet> {
                 ChoiceChip(
                   label: Text(u.label),
                   selected: u == _unit,
-                  onSelected: (_) => setState(() => _unit = u),
+                  onSelected: (_) => setState(() {
+                    try {
+                      _amount.text = Quantity.parse(
+                        _amount.text,
+                        _unit,
+                      ).numberIn(u);
+                    } on FormatException {
+                      _error =
+                          'Review the price quantity after changing units.';
+                    }
+                    _unit = u;
+                  }),
                 ),
             ],
           ),
+          if (widget.product.form != ProductForm.sealedPack)
+            SwitchListTile(
+              value: _wholePacks,
+              title: const Text('This is one sealed pack; buy whole packs'),
+              subtitle: const Text(
+                'Off means sold loose or individually. On rounds purchase cost up to whole packs of the size entered above.',
+              ),
+              onChanged: (value) => setState(() => _wholePacks = value),
+            ),
           const SizedBox(height: 12),
           TextField(
             controller: _store,

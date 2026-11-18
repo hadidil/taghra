@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/pantry.dart';
 import '../../domain/product.dart';
 import 'pantry_item_sheet.dart';
@@ -13,13 +13,16 @@ class PantryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(productCatalogProvider);
     final pantry = ref.watch(pantryProvider);
     final now = DateTime.now();
     final items = pantry.values.toList()
       ..sort(
-        (a, b) =>
-            productById(a.productId).name
-                .compareTo(productById(b.productId).name),
+        (a, b) => ref
+            .read(productCatalogProvider)
+            .byId(a.productId)
+            .name
+            .compareTo(ref.read(productCatalogProvider).byId(b.productId).name),
       );
 
     return Scaffold(
@@ -74,7 +77,8 @@ class _PantryCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final product = productById(item.productId);
+    ref.watch(productCatalogProvider);
+    final product = ref.read(productCatalogProvider).byId(item.productId);
     final textTheme = Theme.of(context).textTheme;
     final needsReconfirm = item.level != StockLevel.out && !item.isFresh(now);
 
@@ -125,20 +129,24 @@ class _PantryCard extends ConsumerWidget {
   }
 }
 
-class _ProductPicker extends StatefulWidget {
+class _ProductPicker extends ConsumerStatefulWidget {
   const _ProductPicker();
 
   @override
-  State<_ProductPicker> createState() => _ProductPickerState();
+  ConsumerState<_ProductPicker> createState() => _ProductPickerState();
 }
 
-class _ProductPickerState extends State<_ProductPicker> {
+class _ProductPickerState extends ConsumerState<_ProductPicker> {
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.of(context).viewInsets.bottom;
-    final matches = kSeedProducts.where((p) => p.matches(_query)).toList();
+    final matches = ref
+        .watch(productCatalogProvider)
+        .products
+        .where((p) => p.matches(_query))
+        .toList();
 
     return Padding(
       padding: EdgeInsets.only(bottom: inset),

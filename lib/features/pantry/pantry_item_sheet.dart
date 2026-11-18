@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
-import '../../data/quantity_rules.dart';
 import '../../domain/pantry.dart';
 import '../../domain/product.dart';
 import '../../domain/units.dart';
@@ -24,9 +23,6 @@ Unit _unitFor(Quantity q) {
   }
   return Unit.values.firstWhere((u) => u.dimension == q.dimension);
 }
-
-String _numberText(double v) =>
-    v.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
 
 class PantryItemSheet extends ConsumerStatefulWidget {
   const PantryItemSheet({super.key, required this.product});
@@ -50,17 +46,19 @@ class _PantryItemSheetState extends ConsumerState<PantryItemSheet> {
     final existing = ref.read(pantryProvider)[widget.product.id];
     _level = existing?.level ?? StockLevel.have;
     final q = existing?.quantity;
-    _unit = q != null ? _unitFor(q) : _defaultUnit();
+    _unit = q != null && widget.product.accepts(q)
+        ? _unitFor(q)
+        : widget.product.defaultUnit;
     _quantity = TextEditingController(
-      text: q == null ? '' : _numberText(q.convertTo(_unit)),
+      text: q == null || q.dimension != _unit.dimension
+          ? ''
+          : q.numberIn(_unit),
     );
     _bestBefore = existing?.bestBefore;
-  }
-
-  Unit _defaultUnit() {
-    final rule = quantityRuleFor(widget.product.id);
-    if (rule == null) return Unit.kg;
-    return _unitFor(rule.low);
+    if (q != null && !widget.product.accepts(q)) {
+      _error =
+          'Legacy amount: ${q.format()}. Enter a compatible amount or leave it explicitly unknown. No conversion has been assumed.';
+    }
   }
 
   @override
@@ -93,14 +91,10 @@ class _PantryItemSheetState extends ConsumerState<PantryItemSheet> {
     Quantity? quantity;
     final text = _quantity.text.trim();
     if (_level != StockLevel.out && text.isNotEmpty) {
-      final value = double.tryParse(text.replaceAll(',', '.'));
-      if (value == null || value <= 0 || value > 1000000) {
-        setState(() => _error = 'Enter an amount like 1.5, or leave it empty');
-        return;
-      }
-      quantity = Quantity.of(value, _unit);
-      if (quantity.amount <= 0) {
-        setState(() => _error = 'That amount is too small');
+      try {
+        quantity = Quantity.parse(text, _unit);
+      } on FormatException catch (error) {
+        setState(() => _error = error.message);
         return;
       }
     }
@@ -172,11 +166,23 @@ class _PantryItemSheetState extends ConsumerState<PantryItemSheet> {
             Wrap(
               spacing: 8,
               children: [
-                for (final u in Unit.values)
+                for (final u in widget.product.units)
                   ChoiceChip(
                     label: Text(u.label),
                     selected: u == _unit,
-                    onSelected: (_) => setState(() => _unit = u),
+                    onSelected: (_) => setState(() {
+                      if (_quantity.text.trim().isNotEmpty) {
+                        try {
+                          _quantity.text = Quantity.parse(
+                            _quantity.text,
+                            _unit,
+                          ).numberIn(u);
+                        } on FormatException {
+                          _error = 'Review the amount after changing units.';
+                        }
+                      }
+                      _unit = u;
+                    }),
                   ),
               ],
             ),

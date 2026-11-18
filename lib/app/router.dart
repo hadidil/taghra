@@ -6,6 +6,8 @@ import '../features/essentials/essentials_check_screen.dart';
 import '../features/pantry/pantry_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/shop/category_grid_screen.dart';
+import '../features/shop/grocery_home_screen.dart';
+import '../features/shop/product_preferences_screen.dart';
 import '../features/shop/product_selection_screen.dart';
 import '../features/shopping/purchase_history_screen.dart';
 import '../features/shopping/shopping_screen.dart';
@@ -42,12 +44,19 @@ final appRouter = GoRouter(
                 path: '/${t.$1}',
                 builder: (context, state) => t.$1 == 'shop'
                     ? const CategoryGridScreen()
+                    : t.$1 == 'home'
+                    ? const GroceryHomeScreen()
                     : Scaffold(
                         appBar: AppBar(title: Text(t.$2)),
                         body: Center(child: Text(t.$2)),
                       ),
                 routes: [
                   if (t.$1 == 'shop') ...[
+                    GoRoute(
+                      path: 'preferences',
+                      builder: (context, state) =>
+                          const ProductPreferencesScreen(),
+                    ),
                     GoRoute(
                       path: 'products',
                       builder: (context, state) =>

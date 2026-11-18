@@ -2,14 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/shopping.dart';
 import 'shopping_providers.dart';
-
-String _name(String productId) {
-  final match = kSeedProducts.where((p) => p.id == productId);
-  return match.isEmpty ? productId : match.first.name;
-}
 
 class PurchaseHistoryScreen extends ConsumerWidget {
   const PurchaseHistoryScreen({super.key});
@@ -38,13 +33,15 @@ class PurchaseHistoryScreen extends ConsumerWidget {
   }
 }
 
-class _PurchaseCard extends StatelessWidget {
+class _PurchaseCard extends ConsumerWidget {
   const _PurchaseCard({required this.purchase});
 
   final Purchase purchase;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(productCatalogProvider);
+    String productName(String id) => catalog.byId(id).name;
     final p = purchase;
     final missing = p.itemsWithoutPrice;
 
@@ -63,19 +60,20 @@ class _PurchaseCard extends StatelessWidget {
             ListTile(
               title: Text(
                 i.substituteName == null
-                    ? _name(i.productId)
-                    : '${i.substituteName} (instead of ${_name(i.productId)})',
+                    ? productName(i.productId)
+                    : '${i.substituteName} (instead of ${productName(i.productId)})',
               ),
               subtitle: Text(
                 'Bought ${i.bought.format()}'
-                '${i.bought != i.planned ? ' · planned ${i.planned.format()}' : ''}',
+                '${i.bought != i.planned ? ' · planned ${i.planned.format()}' : ''}'
+                '${i.notes.isEmpty ? '' : '\nNotes: ${i.notes}'}',
               ),
               trailing: Text(i.paid == null ? 'No price' : '${i.paid}'),
             ),
           if (p.notBoughtProductIds.isNotEmpty)
             ListTile(
               title: Text(
-                'Not bought: ${p.notBoughtProductIds.map(_name).join(', ')}',
+                'Not bought: ${p.notBoughtProductIds.map(productName).join(', ')}',
               ),
             ),
         ],

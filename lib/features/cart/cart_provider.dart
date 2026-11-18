@@ -4,6 +4,8 @@ import '../../core/local_id.dart';
 import '../../data/local_store.dart';
 import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
+import '../../data/product_catalog.dart';
+import '../../domain/category.dart';
 import '../../data/quantity_rules.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/product.dart';
@@ -29,7 +31,9 @@ List<CartItem> applyEstimates(List<CartItem> items, EstimateInputs inputs) {
     for (final item in items)
       () {
         final rule = quantityRuleFor(item.productId);
-        if (rule == null) return item;
+        if (rule == null || rule.low.dimension != item.quantity.dimension) {
+          return item;
+        }
         final e = estimateQuantity(rule, inputs);
         return item.copyWith(
           revision: (item.rangeLow != e.low || item.rangeHigh != e.high)
@@ -77,14 +81,14 @@ class Cart extends Notifier<List<CartItem>> {
     final existing = state.map((i) => i.productId).toSet();
     final added = <CartItem>[];
     for (final p in products) {
-      if (existing.contains(p.id)) continue;
+      if (!existing.add(p.id)) continue;
       final rule = quantityRuleFor(p.id);
       if (rule == null) {
         added.add(
           CartItem(
             productId: p.id,
             revision: newLocalId(),
-            quantity: Quantity.of(1, Unit.each),
+            quantity: Quantity.of(1, p.defaultUnit),
             source: source,
           ),
         );
@@ -104,6 +108,118 @@ class Cart extends Notifier<List<CartItem>> {
     }
     if (added.isNotEmpty) _set([...state, ...added]);
     return added.length;
+  }
+
+  /// Explicit manual changes never update product preferences. New product
+  /// identity and its cart reference are one acknowledged journal transaction.
+  Future<bool> saveManual({
+    required Product product,
+    required Quantity quantity,
+    required Unit displayUnit,
+    required String categoryId,
+    required ItemPriority priority,
+    String notes = '',
+    bool merge = false,
+    bool editing = false,
+  }) {
+    final coordinator = ref.read(saveCoordinatorProvider);
+    coordinator.checkEditable();
+    product.validate();
+    if (!product.accepts(quantity) ||
+        displayUnit.dimension != quantity.dimension ||
+        !kCategories.any((c) => c.id == product.categoryId) ||
+        !kCategories.any((c) => c.id == categoryId) ||
+        notes.length > 500) {
+      throw const FormatException('Review the quantity, unit and category');
+    }
+    final matches = state.where((i) => i.productId == product.id);
+    final previous = matches.isEmpty ? null : matches.first;
+    if (editing && previous == null) {
+      throw const FormatException(
+        'This item was removed. Add it again explicitly.',
+      );
+    }
+    if (!editing && previous != null && !merge) {
+      throw const FormatException(
+        'This exact product is already in the cart. Choose Add to existing or Edit.',
+      );
+    }
+    if (merge &&
+        previous != null &&
+        previous.quantity.dimension != quantity.dimension) {
+      throw const FormatException(
+        'These units cannot be merged. Review the existing item first.',
+      );
+    }
+    final item = CartItem(
+      productId: product.id,
+      quantity: merge && previous != null
+          ? previous.quantity + quantity
+          : quantity,
+      priority: merge && previous != null ? previous.priority : priority,
+      notes: merge && previous != null ? previous.notes : notes,
+      categoryId: merge && previous != null ? previous.categoryId : categoryId,
+      displayUnit: merge && previous != null
+          ? previous.displayUnit ?? displayUnit
+          : displayUnit,
+      source: previous?.source ?? ItemSource.manual,
+      quantityEdited: true,
+      revision: newLocalId(),
+    );
+    final next = previous == null
+        ? [...state, item]
+        : [
+            for (final current in state)
+              current.productId == product.id ? item : current,
+          ];
+    final store = ref.read(localStoreProvider);
+    final customs = loadCustomProducts(store);
+    final keys = [kCartKey, if (product.isCustom) customProductsKey];
+    store.ensureWritable(keys);
+    final known = ref.read(productCatalogProvider).byId(product.id);
+    if (!product.isCustom &&
+        (known.isUnavailable ||
+            known.dimension != product.dimension ||
+            known.form != product.form)) {
+      throw const FormatException(
+        'Use a catalog product or create a custom item',
+      );
+    }
+    if (product.isCustom) {
+      if (!product.id.startsWith('custom:') || product.id.length <= 7) {
+        throw const FormatException('Invalid product ID');
+      }
+      if (product.genericProductId != null &&
+          ref
+              .read(productCatalogProvider)
+              .byId(product.genericProductId!)
+              .isUnavailable) {
+        throw const FormatException('The related product is unavailable');
+      }
+      final previousProduct = customs[product.id];
+      if (previousProduct != null &&
+          (previousProduct.dimension != product.dimension ||
+              previousProduct.form != product.form ||
+              previousProduct.packContents != product.packContents ||
+              previousProduct.genericProductId != product.genericProductId)) {
+        throw const FormatException(
+          'Create a separate variant to change its units or pack size',
+        );
+      }
+      customs[product.id] = product;
+    }
+    final changes = <String, String?>{
+      kCartKey: encodeCart(next),
+      if (product.isCustom) customProductsKey: encodeCustomProducts(customs),
+    };
+    return coordinator.save(() async {
+      store.ensureWritable(keys);
+      await store.writeBatch(changes);
+      if (product.isCustom) {
+        ref.read(customProductsProvider.notifier).publish(customs);
+      }
+      state = next;
+    }, exclusive: true);
   }
 
   void increase(String productId) => _update(productId, (i) {

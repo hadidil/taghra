@@ -21,6 +21,9 @@ class CartItem {
     this.source = ItemSource.manual,
     this.quantityEdited = false,
     this.revision,
+    this.notes = '',
+    this.categoryId,
+    this.displayUnit,
   });
 
   final String productId;
@@ -28,6 +31,10 @@ class CartItem {
   /// Unique edit token; legacy items are assigned one when next edited.
   final String? revision;
   final Quantity quantity;
+  final String notes;
+  final String? categoryId;
+  final Unit? displayUnit;
+  String get quantityLabel => quantity.format(unit: displayUnit);
 
   /// Suggested range, if a starting estimate exists. Null means "unknown".
   final Quantity? rangeLow;
@@ -47,14 +54,21 @@ class CartItem {
     ItemPriority? priority,
     bool? quantityEdited,
     String? revision,
+    String? notes,
+    String? categoryId,
+    Unit? displayUnit,
+    bool clearEstimate = false,
   }) => CartItem(
     productId: productId,
     revision: revision ?? this.revision,
     quantity: quantity ?? this.quantity,
-    rangeLow: rangeLow ?? this.rangeLow,
-    rangeHigh: rangeHigh ?? this.rangeHigh,
+    rangeLow: clearEstimate ? null : rangeLow ?? this.rangeLow,
+    rangeHigh: clearEstimate ? null : rangeHigh ?? this.rangeHigh,
     priority: priority ?? this.priority,
     source: source,
     quantityEdited: quantityEdited ?? this.quantityEdited,
+    notes: notes ?? this.notes,
+    categoryId: categoryId ?? this.categoryId,
+    displayUnit: displayUnit ?? this.displayUnit,
   );
 }

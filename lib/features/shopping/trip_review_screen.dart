@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../data/purchase_completion.dart';
 import '../cart/cart_provider.dart';
 import '../../domain/shopping.dart';
@@ -24,6 +24,7 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(productCatalogProvider);
     final trip = ref.watch(activeTripProvider);
     if (trip == null) {
       return Scaffold(
@@ -81,7 +82,7 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       'Not in your basket: '
-                      '${notBought.map((l) => productById(l.productId).name).join(', ')}. '
+                      '${notBought.map((l) => ref.read(productCatalogProvider).byId(l.productId).name).join(', ')}. '
                       'These stay in your cart.',
                       style: textTheme.bodySmall,
                     ),
@@ -116,7 +117,7 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'Cart changes to keep: ${changed.map((line) => productById(line.productId).name).join(', ')}. '
+                        'Cart changes to keep: ${changed.map((line) => ref.read(productCatalogProvider).byId(line.productId).name).join(', ')}. '
                         'These items were edited after this trip began, or have a legacy snapshot. '
                         'Finishing will keep their current quantities and choices in your cart.',
                       ),
@@ -197,14 +198,15 @@ class _TripReviewScreenState extends ConsumerState<TripReviewScreen> {
   }
 }
 
-class _ReviewRow extends StatelessWidget {
+class _ReviewRow extends ConsumerWidget {
   const _ReviewRow({required this.line});
 
   final TripLine line;
 
   @override
-  Widget build(BuildContext context) {
-    final name = productById(line.productId).name;
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(productCatalogProvider);
+    final name = ref.read(productCatalogProvider).byId(line.productId).name;
     final sub = line.substituteName;
     final title = sub == null ? name : '$sub (instead of $name)';
 

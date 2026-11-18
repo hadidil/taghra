@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/category.dart';
 import '../../domain/shopping.dart';
 import 'shopping_providers.dart';
@@ -14,6 +14,7 @@ class ShoppingScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(productCatalogProvider);
     final trip = ref.watch(activeTripProvider);
 
     if (trip == null) {
@@ -51,7 +52,7 @@ class ShoppingScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
                 _TripSummary(trip: trip),
-                for (final c in kCategories) ..._section(context, c, trip),
+                for (final c in kCategories) ..._section(context, ref, c, trip),
               ],
             ),
           ),
@@ -75,9 +76,22 @@ class ShoppingScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _section(BuildContext context, Category c, ShoppingTrip trip) {
+  List<Widget> _section(
+    BuildContext context,
+    WidgetRef ref,
+    Category c,
+    ShoppingTrip trip,
+  ) {
     final lines = trip.lines
-        .where((l) => productById(l.productId).categoryId == c.id)
+        .where(
+          (l) =>
+              (l.categoryId ??
+                  ref
+                      .read(productCatalogProvider)
+                      .byId(l.productId)
+                      .categoryId) ==
+              c.id,
+        )
         .toList();
     if (lines.isEmpty) return const [];
     return [
@@ -184,7 +198,8 @@ class _TripRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final product = productById(line.productId);
+    ref.watch(productCatalogProvider);
+    final product = ref.read(productCatalogProvider).byId(line.productId);
     final textTheme = Theme.of(context).textTheme;
 
     return Card(
@@ -229,7 +244,10 @@ class _TripRow extends ConsumerWidget {
   }
 
   String _detail(TripLine l) {
-    final parts = <String>['Planned ${l.planned.format()}'];
+    final parts = <String>[
+      'Planned ${l.planned.format()}',
+      if (l.notes.isNotEmpty) l.notes,
+    ];
     if (l.checked) {
       if (l.bought != l.planned) parts.add('Taking ${l.bought.format()}');
       parts.add(l.paid == null ? 'Price not entered' : 'Paid ${l.paid}');

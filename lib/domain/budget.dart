@@ -1,7 +1,7 @@
 import '../core/money.dart';
 import 'cart_item.dart';
 import 'price_observation.dart';
-import 'product.dart' show normalizeText;
+import 'product.dart';
 
 /// confirmed: fresh, same city, verified or user-confirmed.
 /// reported: fresh but unverified, or no city set.
@@ -9,7 +9,12 @@ import 'product.dart' show normalizeText;
 /// none: no usable price.
 enum PriceGrade { confirmed, reported, stale, none }
 
-enum NoPriceReason { noObservation, otherCityOnly, incompatibleUnit }
+enum NoPriceReason {
+  noObservation,
+  otherCityOnly,
+  incompatibleUnit,
+  invalidProduct,
+}
 
 enum BudgetStatus { pending, withinBudget, overBudget }
 
@@ -27,6 +32,12 @@ class LineCost {
   final Money? cost;
   final PriceObservation? observation;
   final NoPriceReason? reason;
+
+  /// A whole-pack quote can change feasible purchase quantity, but never
+  /// authorizes changing the user's cart or pantry amount by itself.
+  bool get needsPackReview =>
+      observation?.price.wholePacks == true &&
+      observation!.price.purchaseQuantityFor(item.quantity) != item.quantity;
 }
 
 class BudgetSummary {
@@ -74,11 +85,13 @@ BudgetSummary calculateBudget({
   required DateTime now,
   String? city,
   Duration maxAge = const Duration(days: 14),
+  Map<String, Product>? products,
 }) {
   final cityKey = city == null ? null : normalizeText(city);
 
   PriceGrade gradeOf(PriceObservation o) {
     if (!o.isFresh(now, maxAge)) return PriceGrade.stale;
+    if (o.price.wholePacks == null) return PriceGrade.reported;
     if (o.isReliableSource && cityKey != null) return PriceGrade.confirmed;
     return PriceGrade.reported;
   }
@@ -86,6 +99,11 @@ BudgetSummary calculateBudget({
   LineCost costLine(CartItem item) {
     LineCost none(NoPriceReason reason) =>
         LineCost(item: item, grade: PriceGrade.none, reason: reason);
+
+    if (products != null &&
+        !(products[item.productId]?.accepts(item.quantity) ?? false)) {
+      return none(NoPriceReason.invalidProduct);
+    }
 
     final forProduct = observations
         .where((o) => o.productId == item.productId)

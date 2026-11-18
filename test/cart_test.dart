@@ -60,7 +60,7 @@ void main() {
 
   test('products without a starting estimate stay unknown', () {
     cart.addProducts([productById('rice')]);
-    expect(item('rice').quantity, Quantity.of(1, Unit.each));
+    expect(item('rice').quantity, Quantity.of(1, Unit.kg));
     expect(item('rice').rangeLow, isNull);
     expect(item('rice').rangeHigh, isNull);
   });

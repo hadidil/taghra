@@ -3,11 +3,9 @@ import 'dart:convert';
 import '../domain/pantry.dart';
 import '../domain/units.dart';
 import 'local_store.dart';
-import 'seed_products.dart';
+import 'product_catalog.dart';
 
 const kPantryKey = 'taghra.pantry.v1';
-
-final _knownProductIds = {for (final p in kSeedProducts) p.id};
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -70,7 +68,7 @@ Map<String, PantryItem> loadPantry(LocalStore store) {
     for (final e in decoded) {
       try {
         final item = _fromJson(Map<String, dynamic>.from(e as Map));
-        if (_knownProductIds.contains(item.productId)) {
+        if (knownProductIds(store).contains(item.productId)) {
           out[item.productId] = item;
         } else {
           store.reportCorruption(kPantryKey);

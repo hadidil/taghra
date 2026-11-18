@@ -6,6 +6,7 @@ class Category {
 }
 
 const kCategories = [
+  Category(id: 'other', name: 'Other items'),
   Category(id: 'proteins', name: 'Proteins'),
   Category(id: 'vegetables', name: 'Vegetables'),
   Category(id: 'fruit', name: 'Fruit'),

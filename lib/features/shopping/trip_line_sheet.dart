@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../data/save_coordinator.dart';
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/shopping.dart';
 import '../../domain/units.dart';
 import '../cart/cart_provider.dart';
@@ -107,7 +107,9 @@ class _TripLineSheetState extends ConsumerState<TripLineSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final product = productById(widget.line.productId);
+    final product = ref
+        .read(productCatalogProvider)
+        .byId(widget.line.productId);
     final textTheme = Theme.of(context).textTheme;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 

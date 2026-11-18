@@ -2,14 +2,13 @@ import 'dart:convert';
 
 import '../core/money.dart';
 import '../domain/shopping.dart';
+import '../domain/category.dart';
 import '../domain/units.dart';
 import 'local_store.dart';
-import 'seed_products.dart';
+import 'product_catalog.dart';
 
 const kActiveTripKey = 'taghra.activeTrip.v1';
 const kPurchasesKey = 'taghra.purchases.v1';
-
-final _knownProductIds = {for (final p in kSeedProducts) p.id};
 
 Map<String, dynamic> _map(Object? v) => Map<String, dynamic>.from(v as Map);
 
@@ -34,6 +33,8 @@ Map<String, Object?> _lineToJson(TripLine l) => {
   'productId': l.productId,
   'planned': _quantityToJson(l.planned),
   'cartRevision': l.cartRevision,
+  'notes': l.notes,
+  'categoryId': l.categoryId,
   'bought': _quantityToJson(l.bought),
   'checked': l.checked,
   'paidCentimes': l.paid?.centimes,
@@ -43,13 +44,19 @@ Map<String, Object?> _lineToJson(TripLine l) => {
 TripLine _lineFromJson(Map<String, dynamic> j) {
   final planned = _quantityFromJson(j['planned']);
   final bought = _quantityFromJson(j['bought']);
-  if (planned.dimension != bought.dimension || bought.amount <= 0) {
+  final category = j['categoryId'] as String?;
+  if (planned.dimension != bought.dimension ||
+      planned.amount <= 0 ||
+      bought.amount <= 0 ||
+      (category != null && !kCategories.any((c) => c.id == category))) {
     throw const FormatException('Invalid trip line');
   }
   return TripLine(
     productId: j['productId'] as String,
     planned: planned,
     cartRevision: j['cartRevision'] as String?,
+    notes: j['notes'] as String? ?? '',
+    categoryId: j['categoryId'] as String?,
     bought: bought,
     checked: j['checked'] as bool,
     paid: _moneyFromJson(j['paidCentimes']),
@@ -66,7 +73,7 @@ ShoppingTrip? loadActiveTrip(LocalStore store) {
     for (final e in j['lines'] as List) {
       try {
         final line = _lineFromJson(_map(e));
-        if (_knownProductIds.contains(line.productId)) {
+        if (knownProductIds(store).contains(line.productId)) {
           lines.add(line);
         } else {
           store.reportCorruption(kActiveTripKey);
@@ -108,6 +115,8 @@ Future<void> saveActiveTrip(LocalStore store, ShoppingTrip? trip) {
 
 Map<String, Object?> _itemToJson(PurchaseItem i) => {
   'productId': i.productId,
+  'notes': i.notes,
+  'categoryId': i.categoryId,
   'planned': _quantityToJson(i.planned),
   'bought': _quantityToJson(i.bought),
   'paidCentimes': i.paid?.centimes,
@@ -116,6 +125,8 @@ Map<String, Object?> _itemToJson(PurchaseItem i) => {
 
 PurchaseItem _itemFromJson(Map<String, dynamic> j) => PurchaseItem(
   productId: j['productId'] as String,
+  notes: j['notes'] as String? ?? '',
+  categoryId: j['categoryId'] as String?,
   planned: _quantityFromJson(j['planned']),
   bought: _quantityFromJson(j['bought']),
   paid: _moneyFromJson(j['paidCentimes']),

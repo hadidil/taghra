@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../data/quantity_rules.dart';
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/budget.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
@@ -17,39 +17,52 @@ import '../profile/profile_notice_card.dart';
 import '../profile/profile_providers.dart';
 import '../shopping/shopping_entry_card.dart';
 import 'cart_provider.dart';
+import 'manual_item_sheet.dart';
+import '../shop/grocery_shortcuts.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(productCatalogProvider);
     final items = ref.watch(cartProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Your cart')),
+      appBar: AppBar(
+        title: const Text('Your cart'),
+        actions: const [GroceryShortcuts()],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showAddCartItem(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Add item'),
+      ),
       body: items.isEmpty
           ? ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               children: const [
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Text(
-                    'Your cart is empty.\nChoose products in Shop and add them here.',
+                    'Your cart is empty.\nTap Add item or browse groceries in Shop.',
                     textAlign: TextAlign.center,
                   ),
                 ),
+                ShoppingEntryCard(),
                 PantryEntryCard(),
               ],
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 const _BudgetBanner(),
                 const EssentialsEntryCard(),
                 const ShoppingEntryCard(),
                 const PantryEntryCard(),
                 const ProfileNoticeCard(),
-                for (final c in kCategories) ..._section(context, c, items),
+                for (final c in kCategories)
+                  ..._section(context, ref, c, items),
               ],
             ),
     );
@@ -57,11 +70,20 @@ class CartScreen extends ConsumerWidget {
 
   List<Widget> _section(
     BuildContext context,
+    WidgetRef ref,
     Category c,
     List<CartItem> items,
   ) {
     final inCategory = items
-        .where((i) => productById(i.productId).categoryId == c.id)
+        .where(
+          (i) =>
+              (i.categoryId ??
+                  ref
+                      .read(productCatalogProvider)
+                      .byId(i.productId)
+                      .categoryId) ==
+              c.id,
+        )
         .toList();
     if (inCategory.isEmpty) return const [];
     return [
@@ -79,6 +101,7 @@ class _BudgetBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(productCatalogProvider);
     final s = ref.watch(budgetSummaryProvider);
     final errorColor = Theme.of(context).colorScheme.error;
 
@@ -151,7 +174,8 @@ class _CartRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final product = productById(item.productId);
+    ref.watch(productCatalogProvider);
+    final product = ref.read(productCatalogProvider).byId(item.productId);
     final cart = ref.read(cartProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
     final line = ref.watch(budgetSummaryProvider).lineFor(item.productId);
@@ -196,12 +220,14 @@ class _CartRow extends ConsumerWidget {
                 IconButton(
                   tooltip: 'Decrease ${product.name}',
                   icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () => cart.decrease(product.id),
+                  onPressed: product.accepts(item.quantity)
+                      ? () => cart.decrease(product.id)
+                      : null,
                 ),
                 SizedBox(
                   width: 96,
                   child: Text(
-                    item.quantity.format(),
+                    item.quantityLabel,
                     textAlign: TextAlign.center,
                     style: textTheme.titleMedium,
                   ),
@@ -209,7 +235,9 @@ class _CartRow extends ConsumerWidget {
                 IconButton(
                   tooltip: 'Increase ${product.name}',
                   icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () => cart.increase(product.id),
+                  onPressed: product.accepts(item.quantity)
+                      ? () => cart.increase(product.id)
+                      : null,
                 ),
                 const Spacer(),
                 PopupMenuButton<ItemPriority>(
@@ -232,7 +260,33 @@ class _CartRow extends ConsumerWidget {
                 style: textTheme.bodySmall,
               ),
             ),
+            if (item.notes.isNotEmpty) Text('Notes: ${item.notes}'),
+            if (!product.accepts(item.quantity))
+              const Text(
+                'Legacy unit needs review. Your original quantity is preserved; edit the item to choose a compatible unit.',
+              ),
+            if (product.packContents != null)
+              Text(
+                'One pack: ${product.packContents!.format()} (user-entered)',
+              ),
+            TextButton.icon(
+              onPressed: () =>
+                  showManualItemSheet(context, product: product, item: item),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit quantity, notes and category'),
+            ),
             PantryHint(item: item),
+            if (line != null && line.needsPackReview)
+              TextButton(
+                onPressed: () => cart.setQuantity(
+                  item.productId,
+                  line.observation!.price.purchaseQuantityFor(item.quantity),
+                ),
+                child: Text(
+                  'Use ${line.observation!.price.purchaseQuantityFor(item.quantity).format()} to buy whole packs',
+                ),
+              ),
+
             Padding(
               padding: const EdgeInsets.only(right: 4, top: 6),
               child: Row(
@@ -241,8 +295,9 @@ class _CartRow extends ConsumerWidget {
                     child: Text(_priceText(line), style: textTheme.bodyMedium),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        showPriceEntrySheet(context, product, item),
+                    onPressed: product.accepts(item.quantity)
+                        ? () => showPriceEntrySheet(context, product, item)
+                        : null,
                     child: Text(
                       line != null && line.cost != null
                           ? 'Update price'
@@ -277,15 +332,20 @@ class _CartRow extends ConsumerWidget {
   String _priceText(LineCost? l) {
     if (l == null) return 'No price yet.';
     final o = l.observation;
+    final saleBasis = o?.price.wholePacks == true
+        ? ' Whole-pack cost for ${o!.price.purchaseQuantityFor(l.item.quantity).format()}.'
+        : o?.price.wholePacks == null && o != null
+        ? ' Review whether this is sold loose or in whole packs.'
+        : '';
     return switch (l.grade) {
       PriceGrade.confirmed =>
-        '${l.cost} · ${o!.store}, ${o.city} · ${_date(o.observedAt)}',
+        '${l.cost} · ${o!.store}, ${o.city} · ${_date(o.observedAt)}$saleBasis',
       PriceGrade.reported =>
         'Unconfirmed price: ${l.cost} (${_date(o!.observedAt)}). '
-            'Not counted as verified.',
+            'Not counted as verified.$saleBasis',
       PriceGrade.stale =>
         'Old price from ${_date(o!.observedAt)}: ${l.cost}. '
-            'Not counted until re-confirmed.',
+            'Not counted until re-confirmed.$saleBasis',
       PriceGrade.none => switch (l.reason) {
         NoPriceReason.otherCityOnly => 'Prices exist only for other cities.',
         NoPriceReason.incompatibleUnit =>

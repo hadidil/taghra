@@ -12,12 +12,16 @@ class TripLine {
     this.paid,
     this.substituteName,
     this.cartRevision,
+    this.notes = '',
+    this.categoryId,
   });
 
   final String productId;
 
   /// Null on legacy trips: removal requires explicit review.
   final String? cartRevision;
+  final String notes;
+  final String? categoryId;
 
   /// Snapshot of the cart quantity when the trip started.
   final Quantity planned;
@@ -51,6 +55,8 @@ class TripLine {
   }) => TripLine(
     productId: productId,
     cartRevision: cartRevision,
+    notes: notes,
+    categoryId: categoryId,
     planned: planned,
     bought: bought ?? this.bought,
     checked: checked ?? this.checked,
@@ -84,6 +90,8 @@ class ShoppingTrip {
           productId: i.productId,
           planned: i.quantity,
           cartRevision: i.revision,
+          notes: i.notes,
+          categoryId: i.categoryId,
           bought: i.quantity,
         ),
     ],
@@ -125,9 +133,13 @@ class PurchaseItem {
     required this.bought,
     this.paid,
     this.substituteName,
+    this.notes = '',
+    this.categoryId,
   });
 
   final String productId;
+  final String notes;
+  final String? categoryId;
   final Quantity planned;
   final Quantity bought;
   final Money? paid;
@@ -182,6 +194,8 @@ Purchase buildPurchase(
       if (l.checked)
         PurchaseItem(
           productId: l.productId,
+          notes: l.notes,
+          categoryId: l.categoryId,
           planned: l.planned,
           bought: l.bought,
           paid: l.paid,

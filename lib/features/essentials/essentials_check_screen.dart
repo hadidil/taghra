@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/seed_products.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/essential.dart';
 import '../cart/cart_provider.dart';
@@ -12,6 +12,7 @@ class EssentialsCheckScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(productCatalogProvider);
     final cart = ref.watch(cartProvider);
     final suggestions = ref.watch(essentialSuggestionsProvider);
     final textTheme = Theme.of(context).textTheme;
@@ -68,9 +69,10 @@ class _SuggestionCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final product = productById(suggestion.productId);
+    ref.watch(productCatalogProvider);
+    final product = ref.read(productCatalogProvider).byId(suggestion.productId);
     final names = suggestion.triggeredBy
-        .map((id) => productById(id).name)
+        .map((id) => ref.read(productCatalogProvider).byId(id).name)
         .join(', ');
     final decision = suggestion.decision;
     final decisions = ref.read(essentialDecisionsProvider.notifier);
@@ -131,7 +133,7 @@ class _SuggestionCard extends ConsumerWidget {
   }
 
   void _add(BuildContext context, WidgetRef ref) {
-    final product = productById(suggestion.productId);
+    final product = ref.read(productCatalogProvider).byId(suggestion.productId);
     ref.read(cartProvider.notifier).addProducts([
       product,
     ], source: ItemSource.essentialsCheck);

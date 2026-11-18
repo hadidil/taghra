@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/local_id.dart';
 import '../../data/local_store.dart';
+import '../../data/product_catalog.dart';
 import '../../data/save_coordinator.dart';
 import '../../data/purchase_completion.dart';
 import '../../data/shopping_persistence.dart';
@@ -44,6 +45,22 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
     if (state != null) return;
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) return;
+    final catalog = ref.read(productCatalogProvider);
+    if (cart.any(
+      (item) => !catalog.byId(item.productId).accepts(item.quantity),
+    )) {
+      throw const FormatException(
+        'Review legacy units in your cart before starting a new trip.',
+      );
+    }
+    if (ref
+        .read(budgetSummaryProvider)
+        .lines
+        .any((line) => line.needsPackReview)) {
+      throw const FormatException(
+        'Review whole-pack quantities in the cart before starting a new trip.',
+      );
+    }
     _set(
       ShoppingTrip.fromCart(
         cart,

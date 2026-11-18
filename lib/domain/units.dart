@@ -38,8 +38,46 @@ class Quantity implements Comparable<Quantity> {
   const Quantity.base(this.amount, this.dimension) : assert(amount >= 0);
 
   /// Example: Quantity.of(1.5, Unit.kg) is 1500 g.
-  factory Quantity.of(num value, Unit unit) =>
-      Quantity.base((value * unit.toBase).round(), unit.dimension);
+  factory Quantity.of(num value, Unit unit) {
+    if (!value.isFinite ||
+        value < 0 ||
+        (unit.dimension != Dimension.mass &&
+            unit.dimension != Dimension.volume &&
+            value != value.round())) {
+      throw const FormatException(
+        'Enter a valid whole count or measurable amount',
+      );
+    }
+    return Quantity.base((value * unit.toBase).round(), unit.dimension);
+  }
+
+  /// Exact decimal parsing. No fractional pieces/packs or silent base-unit rounding.
+  factory Quantity.parse(String input, Unit unit) {
+    final match = RegExp(r'^(\d+)(?:[.,](\d{1,6}))?$').firstMatch(input.trim());
+    if (match == null) throw const FormatException('Enter a positive quantity');
+    final fraction = match.group(2) ?? '';
+    final denominator = BigInt.from(_power10(fraction.length));
+    final numerator =
+        BigInt.parse(match.group(1)!) * denominator +
+        (fraction.isEmpty ? BigInt.zero : BigInt.parse(fraction));
+    final base = numerator * BigInt.from(unit.toBase);
+    if (base <= BigInt.zero ||
+        base % denominator != BigInt.zero ||
+        base ~/ denominator > BigInt.from(1000000000000)) {
+      throw const FormatException(
+        'Use whole packs/items or an exact amount in g/ml',
+      );
+    }
+    return Quantity.base((base ~/ denominator).toInt(), unit.dimension);
+  }
+
+  static int _power10(int digits) {
+    var result = 1;
+    for (var i = 0; i < digits; i++) {
+      result *= 10;
+    }
+    return result;
+  }
 
   final int amount;
   final Dimension dimension;
@@ -63,11 +101,19 @@ class Quantity implements Comparable<Quantity> {
   }
 
   /// "1.5 kg", "900 g", "12 each".
-  String format() {
-    final unit = _displayUnit;
-    var s = (amount / unit.toBase).toStringAsFixed(2);
-    s = s.replaceFirst(RegExp(r'\.?0+$'), '');
-    return '$s ${unit.label}';
+  String format({Unit? unit}) =>
+      '${numberIn(unit ?? _displayUnit)} ${(unit ?? _displayUnit).label}';
+
+  String numberIn(Unit unit) {
+    _requireSame(unit.dimension);
+    final whole = amount ~/ unit.toBase;
+    final remainder = amount % unit.toBase;
+    if (remainder == 0) return '$whole';
+    final fraction = remainder
+        .toString()
+        .padLeft(3, '0')
+        .replaceFirst(RegExp(r'0+$'), '');
+    return '$whole.$fraction';
   }
 
   Unit get _displayUnit {

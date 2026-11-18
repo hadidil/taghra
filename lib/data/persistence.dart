@@ -9,7 +9,7 @@ import '../domain/price_observation.dart';
 import '../domain/product_preference.dart';
 import '../domain/units.dart';
 import 'local_store.dart';
-import 'seed_products.dart';
+import 'product_catalog.dart';
 
 // The version is part of the key so a future format change can migrate.
 const kCartKey = 'taghra.cart.v1';
@@ -19,7 +19,6 @@ const kPricesKey = 'taghra.prices.v1';
 const kCityKey = 'taghra.city.v1';
 const kEssentialDecisionsKey = 'taghra.essentialDecisions.v1';
 
-final _knownProductIds = {for (final p in kSeedProducts) p.id};
 final _knownCategoryIds = {for (final c in kCategories) c.id};
 
 Map<String, dynamic> _map(Object? v) => Map<String, dynamic>.from(v as Map);
@@ -116,6 +115,9 @@ Map<String, Object?> _cartItemToJson(CartItem i) => {
   'source': i.source.name,
   'quantityEdited': i.quantityEdited,
   'revision': i.revision,
+  'notes': i.notes,
+  'categoryId': i.categoryId,
+  'displayUnit': i.displayUnit?.name,
 };
 
 CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
@@ -127,20 +129,33 @@ CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
   source: ItemSource.values.byName(j['source'] as String),
   quantityEdited: j['quantityEdited'] as bool,
   revision: j['revision'] as String?,
+  notes: j['notes'] as String? ?? '',
+  categoryId: j['categoryId'] as String?,
+  displayUnit: j['displayUnit'] == null
+      ? null
+      : Unit.values.byName(j['displayUnit'] as String),
 );
 
-List<CartItem> loadCart(
-  LocalStore store,
-) => _loadList(store, kCartKey, _cartItemFromJson).where((i) {
-  if (_knownProductIds.contains(i.productId) &&
-      i.quantity.amount > 0 &&
-      (i.rangeLow == null || i.rangeLow!.dimension == i.quantity.dimension) &&
-      (i.rangeHigh == null || i.rangeHigh!.dimension == i.quantity.dimension)) {
-    return true;
-  }
-  store.reportCorruption(kCartKey);
-  return false;
-}).toList();
+List<CartItem> loadCart(LocalStore store) {
+  final known = knownProductIds(store);
+  final seen = <String>{};
+  return _loadList(store, kCartKey, _cartItemFromJson).where((i) {
+    if (known.contains(i.productId) &&
+        seen.add(i.productId) &&
+        i.notes.length <= 500 &&
+        i.quantity.amount > 0 &&
+        (i.categoryId == null || _knownCategoryIds.contains(i.categoryId)) &&
+        (i.displayUnit == null ||
+            i.displayUnit!.dimension == i.quantity.dimension) &&
+        (i.rangeLow == null || i.rangeLow!.dimension == i.quantity.dimension) &&
+        (i.rangeHigh == null ||
+            i.rangeHigh!.dimension == i.quantity.dimension)) {
+      return true;
+    }
+    store.reportCorruption(kCartKey);
+    return false;
+  }).toList();
+}
 
 Future<void> saveCart(LocalStore store, List<CartItem> items) =>
     _save(store, kCartKey, [for (final i in items) _cartItemToJson(i)]);
@@ -152,7 +167,7 @@ Map<String, ProductPreference> loadProductPreferences(LocalStore store) =>
       store,
       kProductPrefsKey,
       ProductPreference.values,
-      _knownProductIds,
+      knownProductIds(store),
     );
 
 Future<void> saveProductPreferences(
@@ -193,7 +208,7 @@ Map<String, EssentialDecision> loadEssentialDecisions(LocalStore store) =>
       store,
       kEssentialDecisionsKey,
       EssentialDecision.values,
-      _knownProductIds,
+      knownProductIds(store),
     );
 
 Future<void> saveEssentialDecisions(
@@ -220,6 +235,7 @@ Future<void> savePriceCity(LocalStore store, String? city) {
 Map<String, Object?> _observationToJson(PriceObservation o) => {
   'productId': o.productId,
   'priceCentimes': o.price.price.centimes,
+  'wholePacks': o.price.wholePacks,
   'packSize': _quantityToJson(o.price.packSize),
   'store': o.store,
   'city': o.city,
@@ -234,6 +250,7 @@ PriceObservation _observationFromJson(Map<String, dynamic> j) =>
       price: PackPrice(
         price: Money.centimes(j['priceCentimes'] as int),
         packSize: _quantityFromJson(_map(j['packSize'])),
+        wholePacks: j['wholePacks'] as bool?,
       ),
       store: j['store'] as String,
       city: j['city'] as String,
@@ -246,7 +263,7 @@ PriceObservation _observationFromJson(Map<String, dynamic> j) =>
 
 List<PriceObservation> loadPriceObservations(LocalStore store) =>
     _loadList(store, kPricesKey, _observationFromJson).where((o) {
-      if (_knownProductIds.contains(o.productId) &&
+      if (knownProductIds(store).contains(o.productId) &&
           o.price.packSize.amount > 0 &&
           o.price.price.centimes >= 0) {
         return true;

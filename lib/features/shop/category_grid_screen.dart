@@ -6,8 +6,10 @@ import '../../app/theme.dart';
 import '../../domain/category.dart';
 import '../profile/profile_providers.dart';
 import 'selected_categories.dart';
+import 'grocery_shortcuts.dart';
 
 const _icons = <String, IconData>{
+  'other': Icons.more_horiz,
   'proteins': Icons.set_meal_outlined,
   'vegetables': Icons.eco_outlined,
   'fruit': Icons.apple,
@@ -31,16 +33,7 @@ class CategoryGridScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Build my weekly groceries'),
         actions: [
-          IconButton(
-            tooltip: 'Your household',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => context.push('/shop/profile'),
-          ),
-          IconButton(
-            tooltip: 'Open cart',
-            icon: const Icon(Icons.shopping_cart_outlined),
-            onPressed: () => context.push('/shop/cart'),
-          ),
+          const GroceryShortcuts(),
         ],
       ),
       body: Column(

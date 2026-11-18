@@ -4,6 +4,7 @@ import '../../core/money.dart';
 import '../../data/local_store.dart';
 import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
+import '../../data/product_catalog.dart';
 import '../../domain/budget.dart';
 import '../../domain/price_observation.dart';
 import '../cart/cart_provider.dart';
@@ -61,5 +62,9 @@ final budgetSummaryProvider = Provider<BudgetSummary>((ref) {
     budget: ref.watch(budgetAmountProvider),
     now: DateTime.now(),
     city: ref.watch(priceCityProvider),
+    products: {
+      for (final product in ref.watch(productCatalogProvider).products)
+        product.id: product,
+    },
   );
 });

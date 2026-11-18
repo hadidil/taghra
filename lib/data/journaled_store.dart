@@ -15,6 +15,8 @@ const legacyKeys = [
   'taghra.pantry.v1',
   'taghra.activeTrip.v1',
   'taghra.purchases.v1',
+  'taghra.customProducts.v1',
+  'taghra.manualSelection.v1',
 ];
 
 /// One logical database document, with an acknowledged redo journal.
