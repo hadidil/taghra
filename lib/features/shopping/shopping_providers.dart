@@ -8,6 +8,7 @@ import '../../data/save_coordinator.dart';
 import '../../data/purchase_completion.dart';
 import '../../data/shopping_persistence.dart';
 import '../../domain/shopping.dart';
+import '../../domain/pantry.dart';
 import '../budget/budget_providers.dart';
 import '../cart/cart_provider.dart';
 import '../pantry/pantry_providers.dart';
@@ -96,6 +97,7 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
   Future<Purchase?> finish({
     required bool removeBoughtFromCart,
     bool addToPantry = false,
+    List<PantryTransfer>? approvedTransfers,
   }) {
     if (_finishing != null) return _finishing!;
     final trip = state;
@@ -105,6 +107,21 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
     }
     final store = ref.read(localStoreProvider);
     final completedAt = ref.read(planningClockProvider)();
+    final selectedIds = approvedTransfers
+        ?.map((entry) => entry.productId)
+        .toSet();
+    if (addToPantry && approvedTransfers != null) {
+      final current = previewTripPantry(
+        trip,
+        ref.read(pantryProvider),
+        completedAt,
+      );
+      if (approvedTransfers.any((entry) => !current.any(entry.samePreview))) {
+        throw const FormatException(
+          'Pantry stock changed. Review the updated quantities.',
+        );
+      }
+    }
     Purchase? result;
     final attempt = coordinator.save(() async {
       result = await completePurchase(
@@ -113,6 +130,7 @@ class ActiveTrip extends Notifier<ShoppingTrip?> {
         removeBoughtFromCart: removeBoughtFromCart,
         addToPantry: addToPantry,
         completedAt: completedAt,
+        pantryProductIds: selectedIds,
       );
       ref.invalidate(cartProvider);
       ref.invalidate(pantryProvider);

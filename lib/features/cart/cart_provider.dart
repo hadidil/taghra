@@ -16,6 +16,7 @@ import '../../domain/quantity_engine.dart';
 import '../../domain/units.dart';
 import '../profile/profile_providers.dart';
 import '../pantry/pantry_providers.dart';
+import '../shop/current_selection.dart';
 
 /// Step size for the + / - buttons. Finer below 1 kg / 1 L.
 Quantity quantityStep(Quantity current) {
@@ -111,13 +112,94 @@ class Cart extends Notifier<List<CartItem>> {
     return _saveApproved([...state, ...added]);
   }
 
-  Future<bool> _saveApproved(List<CartItem> next) {
+  Future<bool> addSelectedProducts(List<Product> products) {
+    final added = _newItems(products, ItemSource.manual);
+    if (added.isEmpty) {
+      throw const FormatException('These products are already in your cart.');
+    }
+    return _saveApproved(
+      [...state, ...added],
+      consumedSelection: {for (final item in added) item.productId},
+    );
+  }
+
+  Future<bool> approveGroceryAdditions(
+    List<CartItem> proposed,
+    Set<String> selectedIds,
+  ) {
+    final catalog = ref.read(productCatalogProvider);
+    final existing = {for (final item in state) item.productId};
+    if (proposed.isEmpty ||
+        proposed.any(
+          (item) =>
+              !existing.add(item.productId) ||
+              !catalog.byId(item.productId).accepts(item.quantity) ||
+              (item.displayUnit != null &&
+                  item.displayUnit!.dimension != item.quantity.dimension),
+        )) {
+      throw const FormatException(
+        'The cart changed. Review your grocery plan again.',
+      );
+    }
+    return _saveApproved([
+      ...state,
+      for (final item in proposed)
+        item.copyWith(revision: newLocalId(), planningId: newLocalId()),
+    ], consumedSelection: selectedIds);
+  }
+
+  Future<bool> approveQuickQuantity(
+    CartItem before,
+    Quantity quantity,
+    Unit unit,
+  ) {
+    if (!state.contains(before) ||
+        !ref
+            .read(productCatalogProvider)
+            .byId(before.productId)
+            .accepts(quantity) ||
+        unit.dimension != quantity.dimension) {
+      throw const FormatException(
+        'The cart changed. Review the quantity again.',
+      );
+    }
+    return _saveApproved([
+      for (final item in state)
+        if (identical(item, before))
+          item.copyWith(
+            quantity: quantity,
+            displayUnit: unit,
+            quantityEdited: true,
+            revision: newLocalId(),
+          )
+        else
+          item,
+    ]);
+  }
+
+  Future<bool> _saveApproved(
+    List<CartItem> next, {
+    Set<String> consumedSelection = const {},
+  }) {
     final coordinator = ref.read(saveCoordinatorProvider);
     coordinator.checkEditable();
     final store = ref.read(localStoreProvider);
-    store.ensureWritable([kCartKey]);
+    final selection = consumedSelection.isEmpty
+        ? null
+        : ({...ref.read(currentSelectionProvider)}
+            ..removeAll(consumedSelection));
+    final keys = [kCartKey, if (selection != null) currentSelectionKey];
+    store.ensureWritable(keys);
     return coordinator.save(() async {
-      await saveCart(store, next);
+      if (selection == null) {
+        await saveCart(store, next);
+      } else {
+        await store.writeBatch({
+          kCartKey: encodeCart(next),
+          currentSelectionKey: encodeCurrentSelection(selection),
+        });
+        ref.read(currentSelectionProvider.notifier).publish(selection);
+      }
       state = applyEstimates(
         next,
         EstimateInputs.fromProfile(ref.read(profileProvider)),

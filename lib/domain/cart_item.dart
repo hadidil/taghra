@@ -9,7 +9,7 @@ enum ItemPriority {
   final String label;
 }
 
-enum ItemSource { manual, ai, recipe, scan, essentialsCheck }
+enum ItemSource { manual, ai, recipe, scan, essentialsCheck, groceryPlan }
 
 class CartItem {
   const CartItem({

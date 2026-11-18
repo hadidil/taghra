@@ -22,23 +22,24 @@ const _icons = <String, IconData>{
 };
 
 class CategoryGridScreen extends ConsumerWidget {
-  const CategoryGridScreen({super.key});
+  const CategoryGridScreen({super.key, this.planning = false});
+
+  final bool planning;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedCategoriesProvider);
-    final setupDone = ref.watch(profileProvider).completedSetup;
+    final profile = ref.watch(profileProvider);
+    final setupDone = profile.completedSetup || profile.grocerySetup != null;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Build my weekly groceries'),
-        actions: [
-          const GroceryShortcuts(),
-        ],
+        actions: const [GroceryShortcuts()],
       ),
       body: Column(
         children: [
-          if (!setupDone)
+          if (!setupDone && !planning)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Card(
@@ -58,17 +59,17 @@ class CategoryGridScreen extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('Which categories do you usually buy?'),
+              child: Text('Choose categories for this shop.'),
             ),
           ),
           Expanded(
             child: GridView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 1.25,
+                mainAxisExtent: 52 + MediaQuery.textScalerOf(context).scale(65),
               ),
               itemCount: kCategories.length,
               itemBuilder: (context, i) {
@@ -92,7 +93,9 @@ class CategoryGridScreen extends ConsumerWidget {
                 child: FilledButton(
                   onPressed: selected.isEmpty
                       ? null
-                      : () => context.push('/shop/products'),
+                      : () => context.push(
+                          planning ? '/shop/products?plan=1' : '/shop/products',
+                        ),
                   child: const Text('Continue'),
                 ),
               ),

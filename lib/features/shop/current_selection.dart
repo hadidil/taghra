@@ -8,6 +8,7 @@ import '../../data/save_coordinator.dart';
 import '../../domain/product.dart';
 
 const currentSelectionKey = 'taghra.manualSelection.v1';
+String encodeCurrentSelection(Set<String> ids) => jsonEncode(ids.toList());
 
 List<Product> visibleSelection(
   Iterable<Product> products,
@@ -41,6 +42,8 @@ class CurrentSelection extends Notifier<Set<String>> {
   void toggle(String id) =>
       _set(state.contains(id) ? ({...state}..remove(id)) : {...state, id});
   void removeAll(Iterable<String> ids) => _set({...state}..removeAll(ids));
+
+  void publish(Set<String> next) => state = next;
   void _set(Set<String> next) {
     final queue = ref.read(saveCoordinatorProvider);
     queue.checkEditable();
@@ -48,7 +51,7 @@ class CurrentSelection extends Notifier<Set<String>> {
     final store = ref.read(localStoreProvider);
     queue.save(() {
       store.ensureWritable([currentSelectionKey]);
-      return store.write(currentSelectionKey, jsonEncode(next.toList()));
+      return store.write(currentSelectionKey, encodeCurrentSelection(next));
     });
   }
 }

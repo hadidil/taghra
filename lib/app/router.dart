@@ -6,8 +6,10 @@ import '../features/cart/cart_screen.dart';
 import '../features/essentials/essentials_check_screen.dart';
 import '../features/pantry/pantry_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/profile/quick_setup_screen.dart';
 import '../features/shop/category_grid_screen.dart';
 import '../features/shop/grocery_home_screen.dart';
+import '../features/shop/prepare_groceries_screen.dart';
 import '../features/shop/product_preferences_screen.dart';
 import '../features/shop/product_selection_screen.dart';
 import '../features/shopping/purchase_history_screen.dart';
@@ -44,7 +46,9 @@ final appRouter = GoRouter(
               GoRoute(
                 path: '/${t.$1}',
                 builder: (context, state) => t.$1 == 'shop'
-                    ? const CategoryGridScreen()
+                    ? CategoryGridScreen(
+                        planning: state.uri.queryParameters['plan'] == '1',
+                      )
                     : t.$1 == 'home'
                     ? const GroceryHomeScreen()
                     : t.$1 == 'budget'
@@ -54,6 +58,11 @@ final appRouter = GoRouter(
                         body: Center(child: Text(t.$2)),
                       ),
                 routes: [
+                  if (t.$1 == 'home')
+                    GoRoute(
+                      path: 'setup',
+                      builder: (context, state) => const QuickSetupScreen(),
+                    ),
                   if (t.$1 == 'shop') ...[
                     GoRoute(
                       path: 'preferences',
@@ -62,8 +71,19 @@ final appRouter = GoRouter(
                     ),
                     GoRoute(
                       path: 'products',
-                      builder: (context, state) =>
-                          const ProductSelectionScreen(),
+                      builder: (context, state) => ProductSelectionScreen(
+                        planning: state.uri.queryParameters['plan'] == '1',
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'prepare',
+                      builder: (context, state) => PrepareGroceriesScreen(
+                        request: (
+                          selectionOnly:
+                              state.uri.queryParameters['selection'] == '1',
+                          purchaseId: state.uri.queryParameters['purchase'],
+                        ),
+                      ),
                     ),
                     GoRoute(
                       path: 'cart',

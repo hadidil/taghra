@@ -9,6 +9,7 @@ import '../../data/local_store.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
 import '../../domain/quantity_engine.dart';
+import '../../domain/product.dart';
 import '../../domain/units.dart';
 import '../budget/budget_providers.dart';
 import '../budget/price_entry_sheet.dart';
@@ -16,12 +17,12 @@ import '../budget/price_evidence.dart';
 import '../essentials/essentials_entry_card.dart';
 import '../pantry/pantry_entry_card.dart';
 import '../pantry/pantry_hint.dart';
-import '../profile/profile_notice_card.dart';
 import '../profile/profile_providers.dart';
 import '../profile/restriction_warnings.dart';
 import '../shopping/shopping_entry_card.dart';
 import 'cart_provider.dart';
 import 'manual_item_sheet.dart';
+import 'quantity_editor.dart';
 import '../shop/grocery_shortcuts.dart';
 
 class CartScreen extends ConsumerWidget {
@@ -65,7 +66,6 @@ class CartScreen extends ConsumerWidget {
                   const EssentialsEntryCard(),
                   const ShoppingEntryCard(),
                   const PantryEntryCard(),
-                  const ProfileNoticeCard(),
                   const RestrictionNotice(),
                   for (final c in kCategories)
                     ..._section(context, ref, c, items),
@@ -172,7 +172,8 @@ class _CartRow extends ConsumerWidget {
                 ),
               ],
             ),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 IconButton(
                   tooltip: 'Decrease ${product.name}',
@@ -181,12 +182,17 @@ class _CartRow extends ConsumerWidget {
                       ? () => cart.decrease(product.id)
                       : null,
                 ),
-                SizedBox(
-                  width: 96,
-                  child: Text(
-                    item.quantityLabel,
-                    textAlign: TextAlign.center,
-                    style: textTheme.titleMedium,
+                Tooltip(
+                  message: 'Edit quantity for ${product.name}',
+                  child: TextButton(
+                    onPressed: product.isUnavailable
+                        ? null
+                        : () => _editQuantity(context, cart, product),
+                    child: Text(
+                      item.quantityLabel,
+                      textAlign: TextAlign.center,
+                      style: textTheme.titleMedium,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -196,7 +202,6 @@ class _CartRow extends ConsumerWidget {
                       ? () => cart.increase(product.id)
                       : null,
                 ),
-                const Spacer(),
                 PopupMenuButton<ItemPriority>(
                   tooltip: 'Change priority of ${product.name}',
                   initialValue: item.priority,
@@ -207,7 +212,6 @@ class _CartRow extends ConsumerWidget {
                   ],
                   child: Chip(label: Text(item.priority.label)),
                 ),
-                const SizedBox(width: 8),
               ],
             ),
             Padding(
@@ -280,6 +284,25 @@ class _CartRow extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _editQuantity(
+    BuildContext context,
+    Cart cart,
+    Product product,
+  ) async {
+    final edit = await showQuantityEditor(
+      context,
+      product: product,
+      quantity: item.quantity,
+      unit: item.displayUnit,
+      action: 'Save quantity',
+    );
+    if (!context.mounted || edit == null) return;
+    await _saveAmount(
+      context,
+      () => cart.approveQuickQuantity(item, edit.quantity, edit.unit),
     );
   }
 

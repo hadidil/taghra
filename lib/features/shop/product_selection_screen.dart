@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/product_catalog.dart';
-import '../../data/save_coordinator.dart';
+import '../../data/local_store.dart';
 import '../../domain/category.dart';
+import '../../domain/product.dart';
 import '../cart/cart_provider.dart';
 import '../cart/manual_item_sheet.dart';
 import 'current_selection.dart';
@@ -12,7 +13,9 @@ import 'grocery_shortcuts.dart';
 import 'selected_categories.dart';
 
 class ProductSelectionScreen extends ConsumerStatefulWidget {
-  const ProductSelectionScreen({super.key});
+  const ProductSelectionScreen({super.key, this.planning = false});
+
+  final bool planning;
   @override
   ConsumerState<ProductSelectionScreen> createState() =>
       _ProductSelectionScreenState();
@@ -22,6 +25,39 @@ class _ProductSelectionScreenState
     extends ConsumerState<ProductSelectionScreen> {
   String _query = '';
   bool _saving = false;
+  String? _error;
+
+  Future<void> _add(List<Product> candidates) async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String? message;
+    try {
+      final saved = await ref
+          .read(cartProvider.notifier)
+          .addSelectedProducts(candidates);
+      if (!mounted) return;
+      if (saved) {
+        FocusScope.of(context).unfocus();
+        context.push('/shop/cart');
+      } else {
+        message =
+            'Use Retry in the save banner to save the selected groceries.';
+      }
+    } on StorageFailure catch (error) {
+      message = error.toString();
+    } on FormatException catch (error) {
+      message = error.message;
+    }
+    if (mounted) {
+      setState(() {
+        _saving = false;
+        _error = message;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(selectedCategoriesProvider);
@@ -130,35 +166,35 @@ class _ProductSelectionScreenState
                     children: sections,
                   ),
           ),
+          if (_error case final error?)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(error),
+              ),
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: candidates.isEmpty || _saving
-                      ? null
-                      : () async {
-                          setState(() => _saving = true);
-                          ref
-                              .read(cartProvider.notifier)
-                              .addProducts(candidates);
-                          try {
-                            await ref.read(saveCoordinatorProvider).flush();
-                            if (!context.mounted) return;
-                            ref
-                                .read(currentSelectionProvider.notifier)
-                                .removeAll(candidates.map((p) => p.id));
-                            await ref.read(saveCoordinatorProvider).flush();
-                            if (context.mounted) context.push('/shop/cart');
-                          } catch (_) {
-                            /* The global save banner owns retry and recovery. */
-                          }
-                          if (mounted) setState(() => _saving = false);
-                        },
-                  child: Text(
-                    _saving ? 'Saving...' : 'Add ${candidates.length} to cart',
-                  ),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: candidates.isEmpty || _saving
+                    ? null
+                    : widget.planning
+                      ? () {
+                          FocusScope.of(context).unfocus();
+                          context.push('/shop/prepare?selection=1');
+                        }
+                    : () => _add(candidates),
+                child: Text(
+                  _saving
+                      ? 'Saving?'
+                      : widget.planning
+                      ? 'Review ${candidates.length} selected'
+                      : 'Add ${candidates.length} to cart',
                 ),
               ),
             ),

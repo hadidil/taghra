@@ -6,7 +6,9 @@ import '../../data/save_coordinator.dart';
 import '../../data/product_catalog.dart';
 import '../../domain/shopping.dart';
 import '../../domain/units.dart';
+import '../../domain/product.dart';
 import '../cart/cart_provider.dart';
+import '../cart/quantity_editor.dart';
 import '../profile/restriction_warnings.dart';
 import 'shopping_providers.dart';
 
@@ -70,6 +72,16 @@ class _TripLineSheetState extends ConsumerState<TripLineSheet> {
     setState(() => _bought = _bought.minusFloorZero(step));
   }
 
+  Future<void> _editQuantity(Product product) async {
+    final edit = await showQuantityEditor(
+      context,
+      product: product,
+      quantity: _bought,
+    );
+    if (!mounted || edit == null) return;
+    setState(() => _bought = edit.quantity);
+  }
+
   Future<void> _save() async {
     final priceText = _paid.text.trim();
     Money? paid;
@@ -125,19 +137,21 @@ class _TripLineSheetState extends ConsumerState<TripLineSheet> {
           Text('Planned: ${widget.line.planned.format()}'),
           const SizedBox(height: 12),
           Text('Quantity you are actually taking', style: textTheme.bodySmall),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               IconButton(
                 tooltip: 'Take less',
                 icon: const Icon(Icons.remove_circle_outline),
                 onPressed: _decrease,
               ),
-              SizedBox(
-                width: 96,
-                child: Text(
-                  _bought.format(),
-                  textAlign: TextAlign.center,
-                  style: textTheme.titleMedium,
+              Tooltip(
+                message: 'Edit bought quantity',
+                child: TextButton(
+                  onPressed: product.accepts(_bought)
+                      ? () => _editQuantity(product)
+                      : null,
+                  child: Text(_bought.format(), style: textTheme.titleMedium),
                 ),
               ),
               IconButton(

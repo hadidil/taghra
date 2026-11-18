@@ -1,14 +1,57 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/money.dart';
 import '../../data/local_store.dart';
 import '../../data/persistence.dart';
 import '../../data/save_coordinator.dart';
 import '../../data/profile_persistence.dart';
 import '../../domain/profile.dart';
+import '../../domain/budget_mode.dart';
+import '../../domain/restrictions.dart';
 
 class Profile extends Notifier<HouseholdProfile> {
   @override
   HouseholdProfile build() => loadProfile(ref.read(localStoreProvider));
+
+  Future<bool> startManualShopping() => saveWithCity(
+    state.withGrocerySetup(
+      path: GrocerySetup.manual,
+      size: state.householdSize,
+      shopCadence: state.cadence,
+      restrictionStatus: state.restrictions,
+      rules: state.foodRestrictions,
+      limit: state.budget,
+      mode: state.budgetMode,
+    ),
+    ref.read(priceCityProvider) ?? '',
+  );
+
+  Future<bool> saveQuickSetup({
+    required int? size,
+    required ShoppingCadence? cadence,
+    required RestrictionsStatus restrictions,
+    required List<FoodRestriction> rules,
+    required Money? budget,
+    required String city,
+  }) {
+    final firstProfile = ref.read(localStoreProvider).read(kProfileKey) == null;
+    return saveWithCity(
+      state.withGrocerySetup(
+        path: GrocerySetup.smart,
+        size: size,
+        shopCadence: cadence,
+        restrictionStatus: restrictions,
+        rules: List.unmodifiable(rules),
+        limit: budget ?? state.budget,
+        mode: budget != null
+            ? BudgetMode.fixed
+            : firstProfile
+            ? BudgetMode.estimate
+            : state.budgetMode,
+      ),
+      city,
+    );
+  }
 
   Future<bool> save(HouseholdProfile next) {
     ref.read(saveCoordinatorProvider).checkEditable();

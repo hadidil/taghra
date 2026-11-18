@@ -90,6 +90,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               householdSize: _size,
               budget: budget,
               budgetMode: ref.read(profileProvider).budgetMode,
+              grocerySetup: ref.read(profileProvider).grocerySetup,
               mealsAtHome: _meals,
               cadence: _cadence,
               shoppingFrequency: _frequency,

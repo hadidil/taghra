@@ -47,6 +47,7 @@ HouseholdProfile loadProfile(LocalStore store) {
         invalidEnum('mealsAtHome', MealsAtHome.values) ||
         invalidEnum('cadence', ShoppingCadence.values) ||
         invalidEnum('budgetMode', BudgetMode.values) ||
+        invalidEnum('grocerySetup', GrocerySetup.values) ||
         invalidEnum('restrictions', RestrictionsStatus.values) ||
         invalidEnum('shoppingFrequency', ShoppingFrequency.values) ||
         invalidEnum('shoppingSource', ShoppingSource.values) ||
@@ -105,6 +106,7 @@ HouseholdProfile loadProfile(LocalStore store) {
       restrictionsNote: rawNote is String ? rawNote : '',
       foodRestrictions: List.unmodifiable(rules),
       completedSetup: j['completedSetup'] == true,
+      grocerySetup: _enumOrNull(GrocerySetup.values, j['grocerySetup']),
     );
   } catch (_) {
     store.reportCorruption(kProfileKey);
@@ -180,6 +182,7 @@ String encodeProfile(HouseholdProfile p) => jsonEncode({
   'restrictionsNote': p.restrictionsNote,
   'foodRestrictions': _encodeRestrictions(p.foodRestrictions),
   'completedSetup': p.completedSetup,
+  'grocerySetup': p.grocerySetup?.name,
 });
 
 Future<void> saveProfile(LocalStore store, HouseholdProfile p) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../data/product_catalog.dart';
@@ -62,6 +63,16 @@ class _PurchaseCard extends ConsumerWidget {
           '${missing > 0 ? ' · $missing without a price' : ''}',
         ),
         children: [
+          TextButton.icon(
+            onPressed: () => context.push(
+              Uri(
+                path: '/shop/prepare',
+                queryParameters: {'purchase': p.id},
+              ).toString(),
+            ),
+            icon: const Icon(Icons.replay_outlined),
+            label: const Text('Review a repeat shop'),
+          ),
           for (final i in p.items)
             ListTile(
               title: Text(

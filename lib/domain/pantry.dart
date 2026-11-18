@@ -83,6 +83,63 @@ class PantryItem {
   );
 }
 
+class PantryTransfer {
+  const PantryTransfer({
+    required this.productId,
+    required this.bought,
+    required this.total,
+    required this.previous,
+    required this.combinesStock,
+  });
+
+  final String productId;
+  final Quantity bought;
+  final Quantity total;
+  final PantryItem? previous;
+  final bool combinesStock;
+
+  bool samePreview(PantryTransfer other) =>
+      productId == other.productId &&
+      bought == other.bought &&
+      total == other.total &&
+      combinesStock == other.combinesStock &&
+      previous?.quantity == other.previous?.quantity &&
+      previous?.level == other.previous?.level &&
+      previous?.confirmedAt == other.previous?.confirmedAt &&
+      previous?.bestBefore == other.previous?.bestBefore;
+
+  PantryItem confirm(DateTime now) => PantryItem(
+    productId: productId,
+    level: StockLevel.have,
+    quantity: total,
+    confirmedAt: now,
+    source: PantrySource.shoppingTrip,
+  );
+}
+
+PantryTransfer previewPantryTransfer(
+  String id,
+  Quantity bought,
+  PantryItem? previous,
+  DateTime now,
+) {
+  final combine =
+      matchingPantryUse(
+        productId: id,
+        dimension: bought.dimension,
+        pantry: previous,
+        now: now,
+      ) ==
+      PantryUse.usable;
+  return PantryTransfer(
+    productId: id,
+    bought: bought,
+    total: combine ? previous!.quantity! + bought : bought,
+    previous: previous,
+    combinesStock: combine,
+  );
+}
+
 PantryUse matchingPantryUse({
   required String productId,
   required Dimension dimension,

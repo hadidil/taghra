@@ -69,6 +69,8 @@ enum MemberRole {
 /// "unanswered" is NOT the same as "none". Unanswered stays unknown.
 enum RestrictionsStatus { unanswered, none, hasRestrictions }
 
+enum GrocerySetup { manual, smart }
+
 class HouseholdMember {
   const HouseholdMember({
     required this.id,
@@ -101,6 +103,7 @@ class HouseholdProfile {
     this.restrictionsNote = '',
     this.foodRestrictions = const [],
     this.completedSetup = false,
+    this.grocerySetup,
   });
 
   /// Null means "not sure".
@@ -109,6 +112,7 @@ class HouseholdProfile {
   /// Planning limit in MAD. Default is the 350 MAD acceptance scenario.
   final Money budget;
   final BudgetMode budgetMode;
+  final GrocerySetup? grocerySetup;
 
   HouseholdProfile withBudget(BudgetMode mode, Money limit) => HouseholdProfile(
     householdSize: householdSize,
@@ -125,6 +129,33 @@ class HouseholdProfile {
     restrictionsNote: restrictionsNote,
     foodRestrictions: foodRestrictions,
     completedSetup: completedSetup,
+    grocerySetup: grocerySetup,
+  );
+
+  HouseholdProfile withGrocerySetup({
+    required GrocerySetup path,
+    required int? size,
+    required ShoppingCadence? shopCadence,
+    required RestrictionsStatus restrictionStatus,
+    required List<FoodRestriction> rules,
+    required Money limit,
+    required BudgetMode mode,
+  }) => HouseholdProfile(
+    householdSize: size,
+    budget: limit,
+    budgetMode: mode,
+    mealsAtHome: mealsAtHome,
+    cadence: shopCadence,
+    shoppingFrequency: shoppingFrequency,
+    shoppingSource: shoppingSource,
+    consumption: consumption,
+    members: members,
+    rosterComplete: rosterComplete,
+    restrictions: restrictionStatus,
+    restrictionsNote: restrictionsNote,
+    foodRestrictions: rules,
+    completedSetup: completedSetup || path == GrocerySetup.smart,
+    grocerySetup: path,
   );
 
   final MealsAtHome? mealsAtHome;

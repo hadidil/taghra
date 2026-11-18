@@ -9,6 +9,21 @@ import 'shopping_persistence.dart';
 bool matchesTripRevision(CartItem item, TripLine line) =>
     line.cartRevision != null && item.revision == line.cartRevision;
 
+List<PantryTransfer> previewTripPantry(
+  ShoppingTrip trip,
+  Map<String, PantryItem> pantry,
+  DateTime now,
+) => [
+  for (final line in trip.lines)
+    if (line.checked && line.substituteName == null && line.bought.amount > 0)
+      previewPantryTransfer(
+        line.productId,
+        line.bought,
+        pantry[line.productId],
+        now,
+      ),
+];
+
 /// Called by the exclusive save queue after all previous edits are acknowledged.
 /// The trip ID is the idempotency key. No new purchase/stock is inferred on retry.
 Future<Purchase> completePurchase(
@@ -17,6 +32,7 @@ Future<Purchase> completePurchase(
   required bool removeBoughtFromCart,
   required bool addToPantry,
   required DateTime completedAt,
+  Set<String>? pantryProductIds,
 }) async {
   final keys = [
     kPurchasesKey,
@@ -58,22 +74,11 @@ Future<Purchase> completePurchase(
   }
   if (addToPantry) {
     final pantry = loadPantry(store);
-    for (final item in purchase.items) {
-      if (item.substituteName != null) continue;
-      final existing = pantry[item.productId];
-      var amount = item.bought;
-      if (existing != null &&
-          existing.isUsable(completedAt) &&
-          existing.quantity!.dimension == amount.dimension) {
-        amount = existing.quantity! + amount;
+    for (final entry in previewTripPantry(active, pantry, completedAt)) {
+      if (pantryProductIds == null ||
+          pantryProductIds.contains(entry.productId)) {
+        pantry[entry.productId] = entry.confirm(completedAt);
       }
-      pantry[item.productId] = PantryItem(
-        productId: item.productId,
-        level: StockLevel.have,
-        quantity: amount,
-        confirmedAt: completedAt,
-        source: PantrySource.shoppingTrip,
-      );
     }
     changes[kPantryKey] = encodePantry(pantry);
   }
