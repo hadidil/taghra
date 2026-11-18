@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/money.dart';
+import '../../data/local_store.dart';
+import '../../data/product_catalog.dart';
+import '../../data/quantity_rules.dart';
 import '../../domain/profile.dart';
-import '../budget/budget_providers.dart';
+import '../../domain/restrictions.dart';
 import 'profile_providers.dart';
+import 'restriction_editor.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -19,6 +22,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late MealsAtHome? _meals;
   late ShoppingCadence? _cadence;
   late RestrictionsStatus _restrictions;
+  late List<HouseholdMember> _members;
+  late List<FoodRestriction> _rules;
+  late bool _rosterComplete;
+  late ShoppingFrequency? _frequency;
+  late ShoppingSource? _source;
+  late Map<String, ConsumptionFrequency> _consumption;
+  bool _saving = false;
   late final TextEditingController _budget;
   late final TextEditingController _city;
   late final TextEditingController _note;
@@ -32,6 +42,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _meals = p.mealsAtHome;
     _cadence = p.cadence;
     _restrictions = p.restrictions;
+    _members = [...p.members];
+    _rules = p.foodRestrictions;
+    _rosterComplete = p.rosterComplete;
+    _frequency = p.shoppingFrequency;
+    _source = p.shoppingSource;
+    _consumption = {...p.consumption};
     _budget = TextEditingController(
       text: p.budget.toString().replaceAll(' MAD', ''),
     );
@@ -66,34 +82,65 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return;
     }
 
-    final citySave = ref.read(priceCityProvider.notifier).set(_city.text);
-    final profileSave = ref
-        .read(profileProvider.notifier)
-        .save(
-          HouseholdProfile(
-            householdSize: _size,
-            budget: budget,
-            mealsAtHome: _meals,
-            cadence: _cadence,
-            restrictions: _restrictions,
-            restrictionsNote:
-                _restrictions == RestrictionsStatus.hasRestrictions
-                ? _note.text.trim()
-                : '',
-            completedSetup: true,
-          ),
-        );
-
-    final saved = await Future.wait([citySave, profileSave]);
+    setState(() {
+      _error = null;
+      _saving = true;
+    });
+    var saved = false;
+    try {
+      saved = await ref
+          .read(profileProvider.notifier)
+          .saveWithCity(
+            HouseholdProfile(
+              householdSize: _size,
+              budget: budget,
+              mealsAtHome: _meals,
+              cadence: _cadence,
+              shoppingFrequency: _frequency,
+              shoppingSource: _source,
+              members: List.unmodifiable(_members),
+              rosterComplete: _rosterComplete && _members.isNotEmpty,
+              consumption: Map.unmodifiable(_consumption),
+              restrictions: _restrictions,
+              restrictionsNote: _note.text.trim(),
+              foodRestrictions: List.unmodifiable(_rules),
+              completedSetup: true,
+            ),
+            _city.text,
+          );
+    } on StorageFailure {
+      saved = false;
+    }
     if (!mounted) return;
-    if (saved.any((value) => !value)) {
-      setState(() => _error = 'Not saved yet. Use Retry in the save banner.');
+    if (!saved) {
+      setState(() {
+        _saving = false;
+        _error = 'Not saved yet. Use Retry in the save banner.';
+      });
       return;
     }
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(const SnackBar(content: Text('Household profile saved.')));
-    context.pop();
+    if (ModalRoute.of(context)?.isCurrent == true) {
+      await Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _editMember([int? index]) async {
+    final edited = await showDialog<HouseholdMember>(
+      context: context,
+      builder: (_) =>
+          MemberEditor(member: index == null ? null : _members[index]),
+    );
+    if (!mounted || edited == null) return;
+    setState(() {
+      if (index == null) {
+        _members.add(edited);
+      } else {
+        _members[index] = edited;
+      }
+    });
   }
 
   Widget _title(String text, {String? help}) {
@@ -113,6 +160,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final cityEmpty = _city.text.trim().isEmpty;
+    final catalog = ref.watch(productCatalogProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Your household')),
@@ -166,6 +214,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
 
                 _title(
+                  'Household members',
+                  help: 'List adults and children as needed. An explicit household size takes precedence over the list.',
+                ),
+                for (var index = 0; index < _members.length; index++)
+                  _memberRow(index),
+                OutlinedButton.icon(
+                  onPressed: _members.length < kMaxHouseholdSize
+                      ? () => _editMember()
+                      : null,
+                  icon: const Icon(Icons.person_add_alt_1_outlined),
+                  label: const Text('Add household member'),
+                ),
+                if (_members.isNotEmpty)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Everyone is listed'),
+                    subtitle: const Text(
+                      'Use the list for estimates if the household size is unknown.',
+                    ),
+                    value: _rosterComplete,
+                    onChanged: (value) =>
+                        setState(() => _rosterComplete = value!),
+                  ),
+
+                _title(
                   'Budget for a shop (MAD)',
                   help:
                       'A planning limit. Taghra only says you are within it '
@@ -203,11 +276,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
+                _optionalChoice(
+                  label: 'Preferred shopping source',
+                  value: _source,
+                  values: ShoppingSource.values,
+                  labelFor: (source) => source.label,
+                  onChanged: (source) => setState(() => _source = source),
+                ),
 
                 _title('How many of your meals are at home?'),
                 Wrap(
                   spacing: 8,
                   children: [
+                    ChoiceChip(
+                      label: const Text('Unknown'),
+                      selected: _meals == null,
+                      onSelected: (_) => setState(() => _meals = null),
+                    ),
                     for (final m in MealsAtHome.values)
                       ChoiceChip(
                         label: Text(m.label),
@@ -222,6 +307,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
+                    ChoiceChip(
+                      label: const Text('Unknown'),
+                      selected: _cadence == null,
+                      onSelected: (_) => setState(() => _cadence = null),
+                    ),
                     for (final c in ShoppingCadence.values)
                       ChoiceChip(
                         label: Text(c.label),
@@ -232,12 +322,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ],
                 ),
 
+                _title('How often do you usually shop?'),
+                _optionalChoice(
+                  label: 'Shopping frequency',
+                  value: _frequency,
+                  values: ShoppingFrequency.values,
+                  labelFor: (frequency) => frequency.label,
+                  onChanged: (frequency) =>
+                      setState(() => _frequency = frequency),
+                ),
                 _title(
                   'Allergies or dietary restrictions',
-                  help:
-                      'Taghra does not filter products by allergy yet and '
-                      'cannot guarantee safety from incomplete data. Always '
-                      'check labels.',
+                  help: 'Saved restrictions can flag possible matches. Allergen information is unverified. Check the exact label or ask the seller.',
                 ),
                 Wrap(
                   spacing: 8,
@@ -267,9 +363,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'Not answered. This is treated as unknown, not as "none".',
+                      'Household restrictions are unknown.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                  ),
+                if (_restrictions == RestrictionsStatus.hasRestrictions)
+                  RestrictionEditor(
+                    rules: _rules,
+                    onChanged: (rules) => setState(() => _rules = rules),
                   ),
                 if (_restrictions == RestrictionsStatus.hasRestrictions)
                   Padding(
@@ -283,6 +384,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Product consumption'),
+                  subtitle: const Text(
+                    'Optional frequency answers for estimates and essentials.',
+                  ),
+                  children: [
+                    for (final id in kConsumptionQuestions)
+                      _optionalChoice(
+                        label: catalog.byId(id).name,
+                        value: _consumption[id],
+                        values: ConsumptionFrequency.values,
+                        labelFor: (frequency) => frequency.label,
+                        onChanged: (frequency) => setState(() {
+                          if (frequency == null) {
+                            _consumption.remove(id);
+                          } else {
+                            _consumption[id] = frequency;
+                          }
+                        }),
+                      ),
+                  ],
+                ),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -303,7 +427,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
-                  onPressed: _save,
+                  onPressed: _saving ? null : _save,
                   child: const Text('Save'),
                 ),
               ),
@@ -313,4 +437,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
   }
+
+  Widget _memberRow(int index) {
+    final member = _members[index];
+    return ListTile(
+      key: ValueKey(member.id),
+      contentPadding: EdgeInsets.zero,
+      title: Text(member.name.isEmpty ? 'Member ${index + 1}' : member.name),
+      subtitle: Text(
+        '${member.role.label} · ${restrictionStatusLabel(member.restrictions)}',
+      ),
+      onTap: () => _editMember(index),
+      trailing: IconButton(
+        tooltip: 'Remove household member',
+        icon: const Icon(Icons.remove_circle_outline),
+        onPressed: () => setState(() {
+          _members.removeAt(index);
+          _rosterComplete = false;
+        }),
+      ),
+    );
+  }
+
+  Widget _optionalChoice<T extends Enum>({
+    required String label,
+    required T? value,
+    required List<T> values,
+    required String Function(T) labelFor,
+    required ValueChanged<T?> onChanged,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: DropdownButtonFormField<T>(
+      isExpanded: true,
+      initialValue: value,
+      decoration: InputDecoration(labelText: label),
+      hint: const Text('Unknown'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('Unknown')),
+        for (final option in values)
+          DropdownMenuItem(value: option, child: Text(labelFor(option))),
+      ],
+      onChanged: onChanged,
+    ),
+  );
 }

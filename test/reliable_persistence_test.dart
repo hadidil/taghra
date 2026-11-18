@@ -55,6 +55,12 @@ class DelayedStore extends MemoryStore {
     await gate.future;
     await super.remove(key);
   }
+
+  @override
+  Future<void> writeBatch(Map<String, String?> changes) async {
+    await gate.future;
+    await super.writeBatch(changes);
+  }
 }
 
 ProviderContainer openApp(LocalStore store) {

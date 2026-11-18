@@ -35,7 +35,8 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final chicken = itemOf(app, 'chicken');
-      expect(chicken.quantity, Quantity.of(1800, Unit.g));
+      expect(chicken.quantity, Quantity.of(900, Unit.g));
+      expect(chicken.rangeLow, Quantity.of(1800, Unit.g));
       expect(chicken.rangeHigh, Quantity.of(2400, Unit.g));
       expect(chicken.quantityEdited, isFalse);
 
@@ -86,7 +87,8 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final second = openApp(store);
-      expect(itemOf(second, 'chicken').quantity, Quantity.of(1800, Unit.g));
+      expect(itemOf(second, 'chicken').quantity, Quantity.of(900, Unit.g));
+      expect(itemOf(second, 'chicken').rangeLow, Quantity.of(1800, Unit.g));
       expect(itemOf(second, 'eggs').quantity, Quantity.of(13, Unit.each));
       expect(itemOf(second, 'eggs').quantityEdited, isTrue);
     },

@@ -50,3 +50,31 @@ final kQuantityRules = <String, QuantityRule>{
 };
 
 QuantityRule? quantityRuleFor(String productId) => kQuantityRules[productId];
+
+const kConsumptionEstimateProducts = {
+  'chicken',
+  'eggs',
+  'bread',
+  'pasta',
+  'bananas',
+};
+
+const kConsumptionQuestions = {
+  ...kConsumptionEstimateProducts,
+  'garlic',
+  'tomato_paste',
+  'cooking_oil',
+  'salt',
+  'sugar',
+};
+
+QuantityEstimate? estimateFor(String productId, EstimateInputs inputs) {
+  final rule = quantityRuleFor(productId);
+  if (rule == null) return null;
+  return estimateQuantity(
+    rule,
+    inputs,
+    productId: productId,
+    asksConsumption: kConsumptionEstimateProducts.contains(productId),
+  );
+}

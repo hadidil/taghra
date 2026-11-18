@@ -4,6 +4,8 @@ import 'package:taghra/data/essentials_catalog.dart';
 import 'package:taghra/data/seed_products.dart';
 import 'package:taghra/domain/cart_item.dart';
 import 'package:taghra/domain/essential.dart';
+import 'package:taghra/domain/essential_review.dart';
+import 'package:taghra/domain/profile.dart';
 import 'package:taghra/domain/units.dart';
 import 'package:taghra/features/cart/cart_provider.dart';
 import 'package:taghra/features/essentials/essentials_providers.dart';
@@ -20,12 +22,26 @@ const scenario = {
 };
 
 void main() {
+  final now = DateTime.utc(2026, 11, 18);
   List<EssentialSuggestion> suggest(
     Set<String> cart, [
-    Map<String, EssentialDecision> decisions = const {},
+    Map<String, EssentialReview> reviews = const {},
   ]) => suggestEssentials(
-    cartProductIds: cart,
-    decisions: decisions,
+    cart: [
+      for (final id in cart)
+        CartItem(
+          productId: id,
+          quantity: Quantity.of(1, productById(id).defaultUnit),
+        ),
+    ],
+    products: {for (final product in kSeedProducts) product.id: product},
+    pantry: const {},
+    preferences: const {},
+    profile: const HouseholdProfile(),
+    purchases: const [],
+    reviews: reviews,
+    estimate: (_) => null,
+    now: now,
     rules: kEssentialRules,
   );
 
@@ -63,7 +79,17 @@ void main() {
     });
 
     test('answers are attached to suggestions without hiding them', () {
-      final result = suggest(scenario, {'garlic': EssentialDecision.notNeeded});
+      final result = suggest(
+        {'pasta'},
+        {
+          'garlic': EssentialReview(
+            decision: EssentialDecision.notNeeded,
+            answeredAt: now,
+            expiresAt: now.add(const Duration(days: 1)),
+            contextKey: '["pasta"]',
+          ),
+        },
+      );
       final garlic = result.firstWhere((s) => s.productId == 'garlic');
       expect(garlic.decision, EssentialDecision.notNeeded);
     });

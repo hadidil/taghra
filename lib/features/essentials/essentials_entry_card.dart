@@ -12,7 +12,7 @@ class EssentialsEntryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref
         .watch(essentialSuggestionsProvider)
-        .where((s) => s.decision == null)
+        .where((s) => s.pending)
         .length;
 
     return Card(

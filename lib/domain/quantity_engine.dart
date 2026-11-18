@@ -1,8 +1,8 @@
 import '../core/money.dart';
+import 'cart_item.dart';
 import 'profile.dart';
 import 'units.dart';
 
-/// The household the reference amounts were written for.
 const kReferenceHouseholdSize = 2;
 
 enum EstimateConfidence {
@@ -14,32 +14,53 @@ enum EstimateConfidence {
 }
 
 class EstimateInputs {
-  const EstimateInputs({this.householdSize, this.mealsAtHome, this.cadence});
+  const EstimateInputs({
+    this.householdSize,
+    this.mealsAtHome,
+    this.cadence,
+    this.shoppingFrequency,
+    this.consumption = const {},
+  });
 
   factory EstimateInputs.fromProfile(HouseholdProfile p) => EstimateInputs(
-    householdSize: p.householdSize,
+    householdSize: p.planningHouseholdSize,
     mealsAtHome: p.mealsAtHome,
     cadence: p.cadence,
+    shoppingFrequency: p.shoppingFrequency,
+    consumption: p.consumption,
   );
 
-  /// Null means unknown. Unknown is never treated as a confirmed answer.
   final int? householdSize;
   final MealsAtHome? mealsAtHome;
   final ShoppingCadence? cadence;
+  final ShoppingFrequency? shoppingFrequency;
+  final Map<String, ConsumptionFrequency> consumption;
 
   @override
   bool operator ==(Object other) =>
       other is EstimateInputs &&
       other.householdSize == householdSize &&
       other.mealsAtHome == mealsAtHome &&
-      other.cadence == cadence;
+      other.cadence == cadence &&
+      other.shoppingFrequency == shoppingFrequency &&
+      other.consumption.length == consumption.length &&
+      consumption.entries.every(
+        (entry) => other.consumption[entry.key] == entry.value,
+      );
 
   @override
-  int get hashCode => Object.hash(householdSize, mealsAtHome, cadence);
+  int get hashCode => Object.hash(
+    householdSize,
+    mealsAtHome,
+    cadence,
+    shoppingFrequency,
+    Object.hashAllUnordered(
+      consumption.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
 }
 
-/// A reference weekly range for a household of [kReferenceHouseholdSize].
-/// These are heuristics, not verified needs.
+/// Heuristic weekly reference range for a two-person household.
 class QuantityRule {
   QuantityRule({
     required this.low,
@@ -52,11 +73,7 @@ class QuantityRule {
 
   final Quantity low;
   final Quantity high;
-
-  /// Fixed items (a bulb of garlic, a small can) do not scale.
   final bool fixed;
-
-  /// Whether "meals at home" affects this item.
   final bool mealDriven;
 }
 
@@ -74,78 +91,85 @@ class QuantityEstimate {
   final List<String> notes;
 
   String get explanation => notes.join(' ');
+
+  Quantity preferredQuantity(ItemPriority priority) =>
+      priority == ItemPriority.essential ? high : low;
 }
 
-int _mealsPercent(MealsAtHome? meals) {
-  if (meals == MealsAtHome.some) return 75;
-  if (meals == MealsAtHome.few) return 50;
-  return 100; // most meals, or unknown (reference assumption)
-}
-
-int _cadencePercent(ShoppingCadence? cadence) =>
-    cadence == ShoppingCadence.topUp ? 50 : 100;
+int _mealsPercent(MealsAtHome? meals) => switch (meals) {
+  MealsAtHome.some => 75,
+  MealsAtHome.few => 50,
+  _ => 100,
+};
 
 int _roundingStep(Dimension d) =>
     (d == Dimension.mass || d == Dimension.volume) ? 50 : 1;
 
-/// Pure and deterministic. Integer arithmetic only.
-QuantityEstimate estimateQuantity(QuantityRule rule, EstimateInputs inputs) {
+/// Uses integer arithmetic. Consumption answers scale a reference range.
+QuantityEstimate estimateQuantity(
+  QuantityRule rule,
+  EstimateInputs inputs, {
+  String? productId,
+  bool asksConsumption = false,
+}) {
   if (rule.fixed) {
     return QuantityEstimate(
       low: rule.low,
       high: rule.high,
       confidence: EstimateConfidence.low,
       notes: const [
-        'Fixed starting amount, not scaled to your household.',
-        'Heuristic, not a verified need.',
+        'Fixed starting amount. Review this heuristic against the product you buy.',
       ],
     );
   }
 
   final size = inputs.householdSize ?? kReferenceHouseholdSize;
   final mealsPct = rule.mealDriven ? _mealsPercent(inputs.mealsAtHome) : 100;
-  final cadencePct = _cadencePercent(inputs.cadence);
-
-  final numerator = size * mealsPct * cadencePct;
-  final denominator = kReferenceHouseholdSize * 100 * 100;
+  final shopping = inputs.shoppingFrequency;
+  final days = shopping?.days ?? 7;
+  final shops = shopping?.shops ?? 1;
+  final topUp = inputs.cadence == ShoppingCadence.topUp;
+  final capTopUp = topUp && days * 2 > 7 * shops;
+  final cycleDays = capTopUp ? 7 : days;
+  final cycleShops = capTopUp ? 2 : shops;
+  final consumption = asksConsumption ? inputs.consumption[productId] : null;
+  final consumptionPct = consumption?.planningPercent ?? 100;
+  final numerator = size * mealsPct * cycleDays * consumptionPct;
+  final denominator = kReferenceHouseholdSize * 100 * 7 * cycleShops * 100;
 
   Quantity scale(Quantity q) {
     if (numerator == denominator) return q;
     final scaled = roundedDivide(q.amount * numerator, denominator);
     final step = _roundingStep(q.dimension);
-    var rounded = roundedDivide(scaled, step) * step;
-    if (rounded == 0) rounded = step;
-    return Quantity.base(rounded, q.dimension);
+    final rounded = roundedDivide(scaled, step) * step;
+    return Quantity.base(rounded == 0 ? step : rounded, q.dimension);
   }
 
   final notes = <String>[
     inputs.householdSize == null
         ? 'Household size not set, so $kReferenceHouseholdSize people are assumed.'
         : 'For ${inputs.householdSize} people.',
-  ];
-  if (rule.mealDriven) {
-    final m = inputs.mealsAtHome;
-    notes.add(
-      m == null
+    if (rule.mealDriven)
+      inputs.mealsAtHome == null
           ? 'Meals at home not set, so most meals are assumed.'
-          : '${m.label} at home.',
-    );
-  }
-  final c = inputs.cadence;
-  notes.add(
-    c == null
-        ? 'Shop type not set, so a weekly shop is assumed.'
-        : (c == ShoppingCadence.weekly
-              ? 'Weekly shop.'
-              : 'Top-up shop, so about half a week.'),
-  );
-  notes.add('Heuristic starting point, not a verified need.');
+          : '${inputs.mealsAtHome!.label} at home.',
+    if (shopping != null)
+      'Shopping frequency: ${shopping.label}.'
+    else if (!topUp)
+      inputs.cadence == null ? 'Weekly shop assumed.' : 'Weekly shop.',
+    if (topUp) 'Top-up estimates cover up to half a week.',
+    if (asksConsumption)
+      consumption == null
+          ? 'Product frequency is unanswered. The reference rate is used.'
+          : '${consumption.label} use scales the reference range to $consumptionPct%.',
+    'Provisional heuristic. Review the amount before shopping.',
+  ];
 
   final allKnown =
       inputs.householdSize != null &&
       (!rule.mealDriven || inputs.mealsAtHome != null) &&
-      inputs.cadence != null;
-
+      (inputs.cadence != null || shopping != null) &&
+      (!asksConsumption || consumption != null);
   return QuantityEstimate(
     low: scale(rule.low),
     high: scale(rule.high),

@@ -21,6 +21,7 @@ class CartItem {
     this.source = ItemSource.manual,
     this.quantityEdited = false,
     this.revision,
+    this.planningId,
     this.notes = '',
     this.categoryId,
     this.displayUnit,
@@ -30,6 +31,9 @@ class CartItem {
 
   /// Unique edit token; legacy items are assigned one when next edited.
   final String? revision;
+
+  /// Stable while this entry belongs to the cart, including quantity edits.
+  final String? planningId;
   final Quantity quantity;
   final String notes;
   final String? categoryId;
@@ -54,6 +58,7 @@ class CartItem {
     ItemPriority? priority,
     bool? quantityEdited,
     String? revision,
+    String? planningId,
     String? notes,
     String? categoryId,
     Unit? displayUnit,
@@ -61,6 +66,7 @@ class CartItem {
   }) => CartItem(
     productId: productId,
     revision: revision ?? this.revision,
+    planningId: planningId ?? this.planningId,
     quantity: quantity ?? this.quantity,
     rangeLow: clearEstimate ? null : rangeLow ?? this.rangeLow,
     rangeHigh: clearEstimate ? null : rangeHigh ?? this.rangeHigh,

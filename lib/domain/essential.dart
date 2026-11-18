@@ -1,3 +1,5 @@
+import 'pantry.dart';
+
 enum EssentialKind {
   frequent('Often needed'),
   occasionalPantry('Pantry staple'),
@@ -29,6 +31,12 @@ class EssentialSuggestion {
     required this.kind,
     required this.triggeredBy,
     this.decision,
+    this.stock = PantryUse.unrecorded,
+    this.stocked = false,
+    this.habit,
+    this.purchaseCount = 0,
+    this.contextKey = '',
+    this.deferredUntil,
   });
 
   final String productId;
@@ -39,28 +47,12 @@ class EssentialSuggestion {
 
   /// Null means the user has not answered yet.
   final EssentialDecision? decision;
-}
+  final PantryUse stock;
+  final bool stocked;
+  final String? habit;
+  final int purchaseCount;
+  final String contextKey;
+  final DateTime? deferredUntil;
 
-/// Pure function. Never touches the cart. Products already in the cart
-/// are never suggested again.
-List<EssentialSuggestion> suggestEssentials({
-  required Set<String> cartProductIds,
-  required Map<String, EssentialDecision> decisions,
-  required List<EssentialRule> rules,
-}) {
-  final result = <EssentialSuggestion>[];
-  for (final rule in rules) {
-    if (cartProductIds.contains(rule.productId)) continue;
-    final triggeredBy = rule.triggers.where(cartProductIds.contains).toList();
-    if (triggeredBy.isEmpty) continue;
-    result.add(
-      EssentialSuggestion(
-        productId: rule.productId,
-        kind: rule.kind,
-        triggeredBy: triggeredBy,
-        decision: decisions[rule.productId],
-      ),
-    );
-  }
-  return result;
+  bool get pending => decision == null && !stocked;
 }

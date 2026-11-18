@@ -12,7 +12,16 @@ enum StockLevel {
 enum PantrySource { manual, shoppingTrip }
 
 /// Why a pantry entry can or cannot reduce a suggested quantity.
-enum PantryUse { usable, outOfStock, lowStock, amountUnknown, stale, expired }
+enum PantryUse {
+  usable,
+  unrecorded,
+  outOfStock,
+  lowStock,
+  amountUnknown,
+  stale,
+  expired,
+  incompatible,
+}
 
 /// A confirmation older than this is not relied on. A tunable assumption.
 const kPantryConfirmationMaxAge = Duration(days: 14);
@@ -41,6 +50,7 @@ class PantryItem {
   final DateTime? bestBefore;
 
   bool isFresh(DateTime now) =>
+      !confirmedAt.isAfter(now) &&
       now.difference(confirmedAt) <= kPantryConfirmationMaxAge;
 
   /// Expired only after the best-before date has fully passed.
@@ -51,11 +61,13 @@ class PantryItem {
   }
 
   PantryUse use(DateTime now) {
-    if (level == StockLevel.out) return PantryUse.outOfStock;
-    if (level == StockLevel.low) return PantryUse.lowStock;
-    if (isExpired(now)) return PantryUse.expired;
     if (!isFresh(now)) return PantryUse.stale;
-    if (quantity == null) return PantryUse.amountUnknown;
+    if (level == StockLevel.out) return PantryUse.outOfStock;
+    if (isExpired(now)) return PantryUse.expired;
+    if (level == StockLevel.low) return PantryUse.lowStock;
+    if (quantity == null || quantity!.amount <= 0) {
+      return PantryUse.amountUnknown;
+    }
     return PantryUse.usable;
   }
 
@@ -69,6 +81,22 @@ class PantryItem {
     source: source,
     bestBefore: bestBefore,
   );
+}
+
+PantryUse matchingPantryUse({
+  required String productId,
+  required Dimension dimension,
+  required PantryItem? pantry,
+  required DateTime now,
+}) {
+  if (pantry == null || pantry.productId != productId) {
+    return PantryUse.unrecorded;
+  }
+  final use = pantry.use(now);
+  if (use == PantryUse.usable && pantry.quantity!.dimension != dimension) {
+    return PantryUse.incompatible;
+  }
+  return use;
 }
 
 /// What a suggested range becomes after subtracting confirmed stock.
@@ -100,7 +128,11 @@ PantryAdjustment? pantryAdjustment({
 }) {
   if (pantry == null || !pantry.isUsable(now)) return null;
   final stock = pantry.quantity!;
-  if (stock.dimension != rangeLow.dimension) return null;
+  if (stock.dimension != rangeLow.dimension ||
+      rangeHigh.dimension != rangeLow.dimension ||
+      rangeLow.amount > rangeHigh.amount) {
+    return null;
+  }
   return PantryAdjustment(
     stock: stock,
     netLow: rangeLow.minusFloorZero(stock),

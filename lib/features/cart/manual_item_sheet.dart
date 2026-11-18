@@ -7,6 +7,7 @@ import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
 import '../../domain/product.dart';
 import '../../domain/units.dart';
+import '../profile/restriction_warnings.dart';
 import 'cart_provider.dart';
 
 Future<void> showManualItemSheet(
@@ -268,6 +269,8 @@ class _ManualItemSheetState extends ConsumerState<ManualItemSheet> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
+            if ((existing ?? widget.variantOf) case final product?)
+              ProductRestrictionWarnings(product: product),
             TextField(
               key: const Key('manual-name'),
               controller: _name,

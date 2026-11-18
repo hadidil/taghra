@@ -115,6 +115,7 @@ Map<String, Object?> _cartItemToJson(CartItem i) => {
   'source': i.source.name,
   'quantityEdited': i.quantityEdited,
   'revision': i.revision,
+  'planningId': i.planningId,
   'notes': i.notes,
   'categoryId': i.categoryId,
   'displayUnit': i.displayUnit?.name,
@@ -129,6 +130,7 @@ CartItem _cartItemFromJson(Map<String, dynamic> j) => CartItem(
   source: ItemSource.values.byName(j['source'] as String),
   quantityEdited: j['quantityEdited'] as bool,
   revision: j['revision'] as String?,
+  planningId: j['planningId'] as String?,
   notes: j['notes'] as String? ?? '',
   categoryId: j['categoryId'] as String?,
   displayUnit: j['displayUnit'] == null

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/planning_refresh.dart';
 import '../../app/theme.dart';
 import '../../data/quantity_rules.dart';
 import '../../data/product_catalog.dart';
+import '../../data/local_store.dart';
 import '../../domain/budget.dart';
 import '../../domain/cart_item.dart';
 import '../../domain/category.dart';
 import '../../domain/quantity_engine.dart';
+import '../../domain/units.dart';
 import '../budget/budget_providers.dart';
 import '../budget/price_entry_sheet.dart';
 import '../essentials/essentials_entry_card.dart';
@@ -15,6 +18,7 @@ import '../pantry/pantry_entry_card.dart';
 import '../pantry/pantry_hint.dart';
 import '../profile/profile_notice_card.dart';
 import '../profile/profile_providers.dart';
+import '../profile/restriction_warnings.dart';
 import '../shopping/shopping_entry_card.dart';
 import 'cart_provider.dart';
 import 'manual_item_sheet.dart';
@@ -28,43 +32,46 @@ class CartScreen extends ConsumerWidget {
     ref.watch(productCatalogProvider);
     final items = ref.watch(cartProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Your cart'),
-        actions: const [GroceryShortcuts()],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showAddCartItem(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Add item'),
-      ),
-      body: items.isEmpty
-          ? ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              children: const [
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'Your cart is empty.\nTap Add item or browse groceries in Shop.',
-                    textAlign: TextAlign.center,
+    return PlanningRefresh(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Your cart'),
+          actions: const [GroceryShortcuts()],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => showAddCartItem(context),
+          icon: const Icon(Icons.add),
+          label: const Text('Add item'),
+        ),
+        body: items.isEmpty
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                children: const [
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      'Your cart is empty.\nTap Add item or browse groceries in Shop.',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                ),
-                ShoppingEntryCard(),
-                PantryEntryCard(),
-              ],
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              children: [
-                const _BudgetBanner(),
-                const EssentialsEntryCard(),
-                const ShoppingEntryCard(),
-                const PantryEntryCard(),
-                const ProfileNoticeCard(),
-                for (final c in kCategories)
-                  ..._section(context, ref, c, items),
-              ],
-            ),
+                  ShoppingEntryCard(),
+                  PantryEntryCard(),
+                ],
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  const _BudgetBanner(),
+                  const EssentialsEntryCard(),
+                  const ShoppingEntryCard(),
+                  const PantryEntryCard(),
+                  const ProfileNoticeCard(),
+                  const RestrictionNotice(),
+                  for (final c in kCategories)
+                    ..._section(context, ref, c, items),
+                ],
+              ),
+      ),
     );
   }
 
@@ -180,6 +187,9 @@ class _CartRow extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final line = ref.watch(budgetSummaryProvider).lineFor(item.productId);
     final inputs = EstimateInputs.fromProfile(ref.watch(profileProvider));
+    final candidate = estimateFor(item.productId, inputs);
+    final estimate = item.rangeLow == null ? null : candidate;
+    final target = estimate?.preferredQuantity(item.priority);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -256,10 +266,20 @@ class _CartRow extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
-                _estimateText(item, inputs),
+                _estimateText(item, estimate),
                 style: textTheme.bodySmall,
               ),
             ),
+            if (!item.quantityEdited &&
+                target != null &&
+                target != item.quantity)
+              TextButton(
+                onPressed: () => _useEstimate(context, cart, target),
+                child: Text(
+                  'Use estimated ${target.format(unit: item.displayUnit)}',
+                ),
+              ),
+            ProductRestrictionWarnings(product: product),
             if (item.notes.isNotEmpty) Text('Notes: ${item.notes}'),
             if (!product.accepts(item.quantity))
               const Text(
@@ -313,17 +333,42 @@ class _CartRow extends ConsumerWidget {
     );
   }
 
-  String _estimateText(CartItem item, EstimateInputs inputs) {
+  String _estimateText(CartItem item, QuantityEstimate? e) {
     final edited = item.quantityEdited ? 'Edited by you. ' : '';
-    final rule = quantityRuleFor(item.productId);
-    if (rule == null) {
+    if (e == null) {
       return '${edited}No starting estimate yet. Set your own quantity.';
     }
-    final e = estimateQuantity(rule, inputs);
     final range = e.low == e.high
         ? e.low.format()
         : '${e.low.format()} – ${e.high.format()}';
-    return '${edited}Estimate: $range (${e.confidence.label}). ${e.explanation}';
+    final priority = item.priority == ItemPriority.essential
+        ? ' Essential priority uses the high end.'
+        : item.priority == ItemPriority.optional
+        ? ' Optional priority uses the low end.'
+        : '';
+    return '${edited}Estimate: $range (${e.confidence.label}). ${e.explanation}$priority';
+  }
+
+  Future<void> _useEstimate(
+    BuildContext context,
+    Cart cart,
+    Quantity target,
+  ) async {
+    String message;
+    try {
+      final saved = await cart.approveEstimate(item, target);
+      message = saved
+          ? 'Cart quantity updated.'
+          : 'Use Retry in the save banner.';
+    } on FormatException catch (error) {
+      message = error.message;
+    } on StorageFailure catch (error) {
+      message = error.toString();
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   String _date(DateTime d) =>

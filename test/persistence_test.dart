@@ -80,7 +80,8 @@ void main() {
       final store = MemoryStore();
       final first = openApp(store);
       first.read(selectedCategoriesProvider.notifier).toggle('proteins');
-      first
+      first.read(cartProvider.notifier).addProducts([productById('chicken')]);
+      await first
           .read(essentialDecisionsProvider.notifier)
           .set('garlic', EssentialDecision.haveIt);
 
@@ -89,7 +90,10 @@ void main() {
       final second = openApp(store);
       expect(second.read(selectedCategoriesProvider), {'proteins'});
       expect(
-        second.read(essentialDecisionsProvider)['garlic'],
+        second
+            .read(essentialSuggestionsProvider)
+            .firstWhere((suggestion) => suggestion.productId == 'garlic')
+            .decision,
         EssentialDecision.haveIt,
       );
     },

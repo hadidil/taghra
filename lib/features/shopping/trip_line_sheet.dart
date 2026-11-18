@@ -7,6 +7,7 @@ import '../../data/product_catalog.dart';
 import '../../domain/shopping.dart';
 import '../../domain/units.dart';
 import '../cart/cart_provider.dart';
+import '../profile/restriction_warnings.dart';
 import 'shopping_providers.dart';
 
 Future<void> showTripLineSheet(BuildContext context, TripLine line) {
@@ -162,6 +163,13 @@ class _TripLineSheetState extends ConsumerState<TripLineSheet> {
             decoration: const InputDecoration(
               labelText: 'Bought something else instead? (optional)',
               border: OutlineInputBorder(),
+            ),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _substitute,
+            builder: (context, value, child) => ProductRestrictionWarnings(
+              product: product,
+              substitution: value.text.trim().isNotEmpty,
             ),
           ),
           SwitchListTile(

@@ -65,10 +65,15 @@ Map<String, PantryItem> loadPantry(LocalStore store) {
     final decoded = jsonDecode(raw);
     if (decoded is! List) throw const FormatException();
     final out = <String, PantryItem>{};
+    final seen = <String>{};
+    final known = knownProductIds(store);
     for (final e in decoded) {
       try {
         final item = _fromJson(Map<String, dynamic>.from(e as Map));
-        if (knownProductIds(store).contains(item.productId)) {
+        if (!seen.add(item.productId)) {
+          out.remove(item.productId);
+          store.reportCorruption(kPantryKey);
+        } else if (known.contains(item.productId)) {
           out[item.productId] = item;
         } else {
           store.reportCorruption(kPantryKey);

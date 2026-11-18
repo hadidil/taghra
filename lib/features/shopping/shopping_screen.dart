@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../data/product_catalog.dart';
 import '../../domain/category.dart';
 import '../../domain/shopping.dart';
+import '../profile/restriction_warnings.dart';
 import 'shopping_providers.dart';
 import 'trip_line_sheet.dart';
 
@@ -52,6 +53,7 @@ class ShoppingScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
                 _TripSummary(trip: trip),
+                const RestrictionNotice(),
                 for (final c in kCategories) ..._section(context, ref, c, trip),
               ],
             ),
@@ -232,6 +234,10 @@ class _TripRow extends ConsumerWidget {
                   children: [
                     Text(product.name, style: textTheme.titleMedium),
                     Text(_detail(line), style: textTheme.bodySmall),
+                    ProductRestrictionWarnings(
+                      product: product,
+                      substitution: line.substituteName != null,
+                    ),
                   ],
                 ),
               ),

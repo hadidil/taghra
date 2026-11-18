@@ -34,7 +34,7 @@ void main() {
       final e = est('chicken');
       expect(e.confidence, EstimateConfidence.low);
       expect(e.explanation, contains('2 people are assumed'));
-      expect(e.explanation, contains('not a verified need'));
+      expect(e.explanation, contains('Provisional heuristic'));
     });
   });
 
@@ -101,7 +101,7 @@ void main() {
       expect(est('tomato_paste', big).low, Quantity.of(70, Unit.g));
       expect(est('tomato_paste', big).high, Quantity.of(140, Unit.g));
       expect(est('garlic', big).confidence, EstimateConfidence.low);
-      expect(est('garlic', big).explanation, contains('not scaled'));
+      expect(est('garlic', big).explanation, contains('Fixed starting amount'));
     });
 
     test('an estimate never rounds down to zero', () {

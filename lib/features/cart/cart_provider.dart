@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/local_id.dart';
+import '../../core/planning_clock.dart';
 import '../../data/local_store.dart';
 import '../../data/save_coordinator.dart';
 import '../../data/persistence.dart';
@@ -8,10 +9,13 @@ import '../../data/product_catalog.dart';
 import '../../domain/category.dart';
 import '../../data/quantity_rules.dart';
 import '../../domain/cart_item.dart';
+import '../../domain/pantry.dart';
+import '../../domain/pantry_proposal.dart';
 import '../../domain/product.dart';
 import '../../domain/quantity_engine.dart';
 import '../../domain/units.dart';
 import '../profile/profile_providers.dart';
+import '../pantry/pantry_providers.dart';
 
 /// Step size for the + / - buttons. Finer below 1 kg / 1 L.
 Quantity quantityStep(Quantity current) {
@@ -30,19 +34,14 @@ List<CartItem> applyEstimates(List<CartItem> items, EstimateInputs inputs) {
   return [
     for (final item in items)
       () {
-        final rule = quantityRuleFor(item.productId);
-        if (rule == null || rule.low.dimension != item.quantity.dimension) {
-          return item;
+        final e = estimateFor(item.productId, inputs);
+        if (e == null || e.low.dimension != item.quantity.dimension) {
+          return item.rangeLow == null && item.rangeHigh == null
+              ? item
+              : item.copyWith(clearEstimate: true);
         }
-        final e = estimateQuantity(rule, inputs);
-        return item.copyWith(
-          revision: (item.rangeLow != e.low || item.rangeHigh != e.high)
-              ? newLocalId()
-              : null,
-          quantity: item.quantityEdited ? null : e.low,
-          rangeLow: e.low,
-          rangeHigh: e.high,
-        );
+        if (item.rangeLow == e.low && item.rangeHigh == e.high) return item;
+        return item.copyWith(rangeLow: e.low, rangeHigh: e.high);
       }(),
   ];
 }
@@ -56,7 +55,7 @@ class Cart extends Notifier<List<CartItem>> {
       if (previous != null && EstimateInputs.fromProfile(previous) == inputs) {
         return;
       }
-      _set(applyEstimates(state, inputs));
+      state = applyEstimates(state, inputs);
     });
 
     final inputs = EstimateInputs.fromProfile(ref.read(profileProvider));
@@ -77,38 +76,103 @@ class Cart extends Notifier<List<CartItem>> {
     Iterable<Product> products, {
     ItemSource source = ItemSource.manual,
   }) {
+    final added = _newItems(products, source);
+    if (added.isNotEmpty) _set([...state, ...added]);
+    return added.length;
+  }
+
+  List<CartItem> _newItems(Iterable<Product> products, ItemSource source) {
     final inputs = EstimateInputs.fromProfile(ref.read(profileProvider));
     final existing = state.map((i) => i.productId).toSet();
     final added = <CartItem>[];
     for (final p in products) {
       if (!existing.add(p.id)) continue;
-      final rule = quantityRuleFor(p.id);
-      if (rule == null) {
-        added.add(
-          CartItem(
-            productId: p.id,
-            revision: newLocalId(),
-            quantity: Quantity.of(1, p.defaultUnit),
-            source: source,
-          ),
-        );
-      } else {
-        final e = estimateQuantity(rule, inputs);
-        added.add(
-          CartItem(
-            productId: p.id,
-            revision: newLocalId(),
-            quantity: e.low,
-            rangeLow: e.low,
-            rangeHigh: e.high,
-            source: source,
-          ),
-        );
-      }
+      final estimate = estimateFor(p.id, inputs);
+      added.add(
+        CartItem(
+          productId: p.id,
+          revision: newLocalId(),
+          planningId: newLocalId(),
+          quantity: estimate?.low ?? Quantity.of(1, p.defaultUnit),
+          rangeLow: estimate?.low,
+          rangeHigh: estimate?.high,
+          source: source,
+        ),
+      );
     }
-    if (added.isNotEmpty) _set([...state, ...added]);
-    return added.length;
+    return added;
   }
+
+  Future<bool> addEssential(Product product) {
+    final added = _newItems([product], ItemSource.essentialsCheck);
+    if (added.isEmpty) {
+      throw const FormatException('This item is already in your cart.');
+    }
+    return _saveApproved([...state, ...added]);
+  }
+
+  Future<bool> _saveApproved(List<CartItem> next) {
+    final coordinator = ref.read(saveCoordinatorProvider);
+    coordinator.checkEditable();
+    final store = ref.read(localStoreProvider);
+    store.ensureWritable([kCartKey]);
+    return coordinator.save(() async {
+      await saveCart(store, next);
+      state = applyEstimates(
+        next,
+        EstimateInputs.fromProfile(ref.read(profileProvider)),
+      );
+    }, exclusive: true);
+  }
+
+  Future<bool> approveEstimate(CartItem preview, Quantity target) {
+    final estimate = estimateFor(
+      preview.productId,
+      EstimateInputs.fromProfile(ref.read(profileProvider)),
+    );
+    if (!state.contains(preview) ||
+        preview.quantityEdited ||
+        estimate?.preferredQuantity(preview.priority) != target ||
+        preview.quantity.dimension != target.dimension ||
+        preview.quantity == target) {
+      throw const FormatException('The estimate changed. Review it again.');
+    }
+    return _approveQuantity(preview, target);
+  }
+
+  Future<bool> approvePantry(
+    CartItem preview,
+    PantryItem stock,
+    Quantity target,
+  ) {
+    final currentStock = ref.read(pantryProvider)[preview.productId];
+    final plan = planWithPantry(
+      item: preview,
+      stock: currentStock,
+      now: ref.read(planningClockProvider)(),
+    );
+    if (!state.contains(preview) ||
+        !identical(currentStock, stock) ||
+        plan.target != target) {
+      throw const FormatException(
+        'The cart or pantry changed. Review the current proposal.',
+      );
+    }
+    return _approveQuantity(preview, target);
+  }
+
+  Future<bool> _approveQuantity(CartItem preview, Quantity target) =>
+      _saveApproved([
+        for (final current in state)
+          if (!identical(current, preview))
+            current
+          else if (target.amount > 0)
+            current.copyWith(
+              quantity: target,
+              quantityEdited: true,
+              revision: newLocalId(),
+            ),
+      ]);
 
   /// Explicit manual changes never update product preferences. New product
   /// identity and its cart reference are one acknowledged journal transaction.
@@ -165,12 +229,16 @@ class Cart extends Notifier<List<CartItem>> {
       source: previous?.source ?? ItemSource.manual,
       quantityEdited: true,
       revision: newLocalId(),
+      planningId: previous == null ? newLocalId() : previous.planningId,
     );
+    final planned = applyEstimates([
+      item,
+    ], EstimateInputs.fromProfile(ref.read(profileProvider))).single;
     final next = previous == null
-        ? [...state, item]
+        ? [...state, planned]
         : [
             for (final current in state)
-              current.productId == product.id ? item : current,
+              current.productId == product.id ? planned : current,
           ];
     final store = ref.read(localStoreProvider);
     final customs = loadCustomProducts(store);

@@ -11,6 +11,7 @@ const legacyKeys = [
   'taghra.prices.v1',
   'taghra.city.v1',
   'taghra.essentialDecisions.v1',
+  'taghra.essentialReview.v1',
   'taghra.profile.v1',
   'taghra.pantry.v1',
   'taghra.activeTrip.v1',
