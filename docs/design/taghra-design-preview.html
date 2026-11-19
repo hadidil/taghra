@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="An offline, sample-data preview of Taghra's proposed grocery experience.">
+  <title>Taghra · Grocery design preview</title>
+  <style>
+    :root{color-scheme:light;--canvas:#fff9f2;--surface:#fffdfa;--subtle:#f7efe4;--ink:#222923;--muted:#4b574c;--line:#e4d9c8;--outline:#796f61;--primary:#3b5834;--on-primary:#fff;--sage:#d6e6d1;--on-sage:#3b5834;--mint:#dcebe1;--on-mint:#3c6454;--butter:#fff2c7;--on-butter:#674600;--peach:#ffd6c8;--on-peach:#774632;--focus:#215943;--track:#e4d9c8;--screen-end:#fdf5eb;--wash:#efefd9;--peach-wash:#fff0e3;--hero-end:#bdd7b7;--hero-glow:#edf2d9;--chart-fill:#f6e6a6;--card-shadow:0 3px 8px #68482710,0 1px 2px #6848270a;--frame-shadow:0 1px 2px #68482715,0 12px 26px #68482718}
+    :root[data-theme=dark]{color-scheme:dark;--canvas:#1d251f;--surface:#252f27;--subtle:#2c382f;--ink:#f4f1e9;--muted:#bdc9bd;--line:#465347;--outline:#aa9d8d;--primary:#c3dead;--on-primary:#1e2d20;--sage:#344635;--on-sage:#e4edd9;--mint:#263f35;--on-mint:#c1e7d3;--butter:#493a21;--on-butter:#ffe4a1;--peach:#502f26;--on-peach:#ffd1bb;--focus:#b9e7ce;--track:#465347;--screen-end:#202a23;--wash:#292f22;--peach-wash:#302720;--hero-end:#355041;--hero-glow:#394938;--chart-fill:#7b6740;--card-shadow:none;--frame-shadow:0 8px 20px #080e0a36}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:radial-gradient(ellipse 720px 440px at 2% 0,var(--wash),transparent),radial-gradient(ellipse 520px 480px at 100% 2%,var(--peach-wash),transparent),var(--canvas);color:var(--ink);font:400 1rem/1.5 "Nunito Sans","Segoe UI",system-ui,sans-serif}
+    a{color:var(--primary)}
+    a,button,input,select,summary{-webkit-tap-highlight-color:transparent}
+    :focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+    button,input,select{font:inherit}
+    button{cursor:pointer}
+    button:disabled{cursor:default;opacity:.65}
+    h1,h2,h3,h4,p{margin:0}
+    h1,h3{letter-spacing:-.035em}
+    .gallery[dir=rtl]{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif}
+    [dir=rtl] h3{letter-spacing:normal;line-height:1.45}
+    [dir=rtl] .directional{transform:scaleX(-1)}
+    h1{font-size:clamp(2rem,6vw,3.7rem);line-height:1.03}
+    h2{font-size:1rem;line-height:1.3}
+    h3{font-size:1.65rem;line-height:1.13}
+    h4{font-size:1rem;line-height:1.3}
+    .phone svg:not(.trend){display:block;width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .shell{max-width:1250px;margin:auto;padding:clamp(16px,4vw,48px)}
+    .page-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;padding-bottom:16px}
+    .page-head p{margin-top:12px;color:var(--muted);max-width:38rem}
+    .preview-tools{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 12px}
+    .preview-tools label{display:grid;gap:4px;font-size:.85rem;font-weight:700}
+    .preview-tools select{min-height:48px;border:1px solid var(--outline);border-radius:12px;padding:8px 12px;background:var(--surface);color:var(--ink)}
+    .quiet,.inline-action{background:none;border:1px solid var(--outline);color:var(--ink);border-radius:12px;min-height:48px;padding:8px 14px}
+    .top-links{display:flex;flex-wrap:wrap;gap:4px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:8px 0 26px;padding:4px 0}
+    .top-links a{font-size:.87rem;font-weight:650;min-height:48px;padding:9px 3px;display:inline-flex;align-items:center;text-decoration:none}
+    .top-links a:hover{text-decoration:underline}
+    .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px 18px}
+    .screen{display:flex;flex-direction:column;min-width:0;scroll-margin-top:12px}
+    .screen>h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--muted);padding-inline-start:2px}
+    .phone{display:flex;flex-direction:column;flex:1;min-width:0;min-height:570px;background:linear-gradient(165deg,var(--surface) 40%,var(--screen-end));border:1px solid var(--line);border-radius:30px;overflow:hidden;box-shadow:var(--frame-shadow)}
+    .screen:target .phone{border-color:var(--primary)}
+    .inside{display:flex;flex-direction:column;gap:13px;flex:1;min-width:0;padding:20px 16px 16px}
+    .header{display:flex;align-items:center;gap:8px;min-height:36px;margin-bottom:3px}
+    .header h3{flex:1}
+    .header .back{min-width:48px;min-height:48px;display:grid;place-items:center;margin-inline-start:-8px;color:var(--ink);border-radius:12px}
+    .muted{color:var(--muted)}
+    .small{font-size:.82rem;line-height:1.4}
+    .money{font-variant-numeric:tabular-nums}
+    .welcome-word{font-size:2.65rem;color:var(--primary);text-align:center}
+    .welcome-copy{margin:0 auto;max-width:26ch;text-align:center}
+    .photo{position:relative;margin:0 0 2px;min-height:0;background:linear-gradient(150deg,var(--sage),var(--peach-wash));border-radius:24px 24px 34px 34px;overflow:hidden;aspect-ratio:5/3;flex:none;box-shadow:var(--card-shadow)}
+    .photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 62%;filter:saturate(.84) brightness(1.12)}
+    .photo-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;color:var(--ink)}
+    .phone .photo-fallback svg{position:absolute;width:3rem;height:3rem;opacity:.15}
+    .photo-fallback p{position:relative;font-size:.875rem;line-height:1.4}
+    .photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 70%,#fff2d929);pointer-events:none}
+    .hero,.surface,.notice,.row,.entry{border-radius:16px;min-width:0}
+    .hero{padding:18px;background:linear-gradient(138deg,var(--hero-glow),var(--hero-end));color:var(--ink);border-radius:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;box-shadow:var(--card-shadow)}
+    .hero h4{font-size:1.25rem}
+    .home-hero{display:flex;gap:12px;align-items:flex-end;text-decoration:none;padding:clamp(14px,4vw,21px)}
+    .home-hero strong{display:block;font-size:1.4rem;line-height:1.16;margin-block-end:8px}
+    .home-hero .main{flex:1;min-width:0}
+    .hero-arrow{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:999px;background:var(--surface);color:var(--primary)}
+    .home-hero:hover .hero-arrow{background:var(--butter);color:var(--on-butter)}
+    .quick-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.75rem),1fr));gap:8px}
+    .quick-action{display:grid;align-content:start;justify-items:center;gap:7px;padding:9px 5px;min-width:0;min-height:74px;border-radius:16px;background:var(--subtle);color:var(--ink);text-align:center;text-decoration:none;font-weight:700;font-size:.83rem;line-height:1.25;box-shadow:var(--card-shadow)}
+    .quick-action:focus-visible,.quick-action:hover{box-shadow:inset 0 0 0 1px var(--outline)}
+    .quick-action .crop{height:34px;width:34px}
+    .quick-action .tint-butter{background:var(--butter);color:var(--on-butter)}
+    .quick-action .tint-peach{background:var(--peach);color:var(--on-peach)}
+    .resume-card{background:var(--peach-wash);box-shadow:var(--card-shadow)}
+    .surface,.notice{padding:12px 14px;background:var(--subtle);display:grid;gap:4px;box-shadow:var(--card-shadow)}
+    .notice{background:var(--butter);color:var(--on-butter)}
+    .confirmed{background:var(--mint);color:var(--on-mint)}
+    .peach{background:var(--peach);color:var(--on-peach)}
+    .rows{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+    .stack{display:grid;gap:8px}
+    .stack .entry{border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--card-shadow)}
+    .stack .entry:hover{background:var(--subtle)}
+    .row,.entry{display:flex;align-items:center;gap:9px;padding:10px 12px;min-height:56px;color:var(--ink);text-decoration:none}
+    .row+.row,.entry+.entry{border-top:1px solid var(--line);border-top-left-radius:0;border-top-right-radius:0}
+    .row strong,.entry strong{display:block}
+    .row .main,.entry .main{flex:1;min-width:0}
+    .entry svg,.row .marker{color:var(--primary)}
+    .entry:hover{background:var(--subtle)}
+    button.entry{width:100%;border:0;background:var(--surface);text-align:start}
+    button.entry:hover{background:var(--subtle)}
+    .row-edit{display:grid;place-items:center;min-width:48px;padding:0}
+    .row input[type=checkbox]{accent-color:var(--primary);flex:none;width:19px;height:19px;margin:0 4px;cursor:pointer}
+    .row:has(input[type=checkbox]){cursor:pointer}
+    .row:focus-within{outline:2px solid var(--focus);outline-offset:-3px}
+    .tag{display:inline-flex;align-items:center;align-self:start;width:fit-content;border-radius:999px;background:var(--sage);color:var(--on-sage);padding:4px 10px;font-size:.78rem;font-weight:700}
+    .group-head{font-size:.83rem;color:var(--muted);font-weight:750;padding:10px 12px;background:var(--subtle)}
+    #basket-status{display:flex;gap:8px;align-items:center}
+    .crop{height:34px;width:34px;background:var(--sage);border-radius:10px;display:grid;place-items:center;color:var(--on-sage);flex:none}
+    .actions{margin-top:auto;display:grid;gap:8px;padding-top:6px}
+    .btn,.link-btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:50px;padding:10px 14px;border-radius:999px;font-weight:750;text-decoration:none;text-align:center}
+    .btn{background:var(--primary);color:var(--on-primary);border:1px solid transparent;box-shadow:var(--card-shadow)}
+    .link-btn{background:none;color:var(--primary);border:1px solid var(--outline)}
+    .btn:hover,.link-btn:hover{box-shadow:inset 0 0 0 100px #89826b13}
+    .btn[aria-disabled=true]{opacity:.65;cursor:default}
+    .text-link{color:var(--primary);text-decoration:underline;text-underline-offset:2px;display:inline-flex;min-height:48px;align-items:center;align-self:flex-start}
+    .center{align-self:center}
+    .bottom-nav{margin-top:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4rem),1fr));background:var(--surface);border-top:1px solid var(--line);padding:8px 5px;gap:2px}
+    .bottom-nav a{display:flex;gap:4px;flex-direction:column;align-items:center;justify-content:center;min-height:54px;padding:6px 1px;color:var(--muted);font-size:.72rem;line-height:1.1;text-align:center;text-decoration:none;border-radius:13px;font-weight:650}
+    .bottom-nav a[aria-current=page]{color:var(--on-sage);background:var(--sage);font-weight:800}
+    .bottom-nav a svg:not(.trend){width:20px;height:20px}
+    .setting{display:grid;gap:5px;font-size:.875rem;font-weight:700}
+    .setting input,.setting select{color:var(--ink);background:var(--surface);border:1px solid var(--outline);padding:8px 11px;border-radius:12px;min-height:48px;width:100%}
+    .field-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+    .state-line{font-size:.83rem;min-height:1.25rem;color:var(--muted)}
+    .segments{display:flex;gap:6px;flex-wrap:wrap}
+    .segments button{flex:1;display:inline-flex;justify-content:center;align-items:center;min-height:48px;background:var(--surface);border:1px solid var(--outline);border-radius:999px;padding:7px 9px;color:var(--ink);font-size:.82rem;font-weight:700;text-align:center}
+    .segments button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+    .finance-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+    .finance-card{margin:0;min-width:0}
+    .money-hero{font-size:clamp(1.6rem,5vw,2.2rem);font-weight:800;line-height:1.15}
+    .sample-label{color:var(--muted);font-size:.78rem}
+    .trend{display:block;width:100%;height:auto;color:var(--primary);overflow:visible}
+    .trend .grid{stroke:var(--outline);stroke-opacity:.38;stroke-width:1}
+    .trend .area{fill:var(--chart-fill);fill-opacity:.76}
+    .trend .stroke{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+    .trend .point{fill:var(--surface);stroke:currentColor;stroke-width:1.8}
+    .trend-dates{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--muted);font-size:.73rem;direction:ltr}
+    .trend-dates bdi{white-space:normal}
+    .chart-table{margin-block-end:10px;width:100%;table-layout:fixed;border-collapse:collapse;font-size:.83rem;text-align:start}
+    .chart-table th,.chart-table td{border-block-end:1px solid var(--line);padding:4px 6px;text-align:start;overflow-wrap:anywhere}
+    .chart-table th:last-child,.chart-table td:last-child{text-align:end}
+    .chart-table td:last-child{text-align:end}
+    .breakdown{padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--card-shadow)}
+    .breakdown h4{margin-block-end:10px}
+    .breakdown-layout{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:center}
+    .donut{display:grid;place-items:center;width:104px;aspect-ratio:1;flex:none;border-radius:100%;background:var(--sage)}
+    .donut span{width:76%;height:76%;border-radius:100%;background:var(--surface);display:grid;place-content:center;text-align:center;line-height:1.15;color:var(--ink);font-size:13px;font-weight:750}
+    .legend{list-style:none;padding:0;margin:0;flex:1 0 145px;min-width:0;font-size:.75rem}
+    .legend li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:5px;align-items:baseline;padding:3px 0}
+    .swatch{width:8px;height:8px;border-radius:50%;border:1px solid var(--outline)}
+    .legend-value{font-weight:750;text-align:end}
+    .note{font-size:.83rem;color:var(--muted);margin-block:12px}
+    progress{width:100%;height:10px;appearance:none;border:0;border-radius:99px;overflow:hidden;background:var(--track);color:var(--primary)}
+    progress::-webkit-progress-bar{background:var(--track)}
+    progress::-webkit-progress-value{background:var(--primary);border-radius:99px}
+    progress::-moz-progress-bar{background:var(--primary);border-radius:99px}
+    details{border-radius:14px;border:1px solid var(--line);padding:0 10px}
+    summary{cursor:pointer;min-height:48px;padding:11px 0;font-weight:650}
+    details>p,details>label{margin-bottom:11px}
+    .summary-switch{display:flex;gap:8px;align-items:flex-start;min-height:48px}
+    .summary-switch input{accent-color:var(--primary);width:18px;height:18px;flex:none}
+    [hidden]{display:none!important}
+    .gallery :is(h2,h3,h4,.main,.btn,.link-btn,.legend li,.quick-action){overflow-wrap:anywhere}
+    .footer{display:flex;gap:8px 20px;flex-wrap:wrap;margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:.9rem}
+    @media(max-width:359px){.shell{padding:12px}.inside{padding:16px 12px}.phone{min-height:0}.field-pair{grid-template-columns:1fr}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+  <!-- Inline Lucide artwork. Source https://github.com/lucide-icons/lucide/tree/main/icons
+
+  ISC License
+  Copyright (c) 2026 Lucide Icons and Contributors
+  Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  MIT License for Feather-derived icons
+  Copyright (c) 2013-present Cole Bemis
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0">
+    <defs>
+      <symbol id="ic-home" data-lucide="house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="ic-list" data-lucide="clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+      <symbol id="ic-receipt" data-lucide="receipt-text" viewBox="0 0 24 24"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="ic-user" data-lucide="user-round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+      <symbol id="ic-basket" data-lucide="shopping-basket" viewBox="0 0 24 24"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></symbol>
+      <symbol id="ic-stock" data-lucide="archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+      <symbol id="ic-star" data-lucide="sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+      <symbol id="ic-arrow" data-lucide="arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="ic-back" data-lucide="arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+      <symbol id="ic-edit" data-lucide="pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+      <symbol id="ic-clock" data-lucide="rotate-ccw-clock" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+      <symbol id="ic-plus" data-lucide="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    </defs>
+  </svg>
+
+  <main class="shell">
+    <header class="page-head">
+      <div><h1>Taghra design preview</h1><p>Sample data only. Prices, quantities, and account actions in this preview are illustrative. Changes last until reload.</p></div>
+      <div class="preview-tools">
+        <label for="preview-language">Layout language
+          <select id="preview-language" aria-describedby="language-note">
+            <option value="en">English</option>
+            <option value="fr" lang="fr">Français · aperçu</option>
+            <option value="ar" lang="ar">العربية · RTL</option>
+          </select>
+        </label>
+        <button class="quiet" id="theme" type="button" aria-pressed="false">Dark theme</button>
+      </div>
+    </header>
+    <p class="sample-label" id="language-note">French and Arabic are layout samples. Production localization is pending.</p>
+    <nav class="top-links" aria-label="Jump to a mockup">
+      <a href="#welcome">Welcome</a><a href="#home">Home</a><a href="#prepare">Prepare</a><a href="#list">My List</a><a href="#manual">Add items</a><a href="#shopping">Shopping</a><a href="#finish">Confirm</a><a href="#expenses">Expenses</a><a href="#pantry">Pantry</a><a href="#profile">Profile</a><a href="#photo-review" id="compare-photos">Photo comparison</a>
+    </nav>
+    <div class="gallery" id="mockups" lang="en" dir="ltr">
+      <section id="welcome" class="screen" aria-labelledby="welcome-label">
+        <h2 id="welcome-label">Welcome and setup</h2>
+        <div class="phone"><div class="inside">
+          <figure class="photo"><img src="taghra-welcome-photo-preview.webp" width="760" height="460" alt="Crates of vegetables at a Marrakesh market"><div class="photo-fallback" hidden><svg aria-hidden="true"><use href="#ic-basket"/></svg><p>Grocery photo unavailable</p></div></figure>
+          <div class="welcome-copy"><p>Welcome to</p><h3 class="welcome-word">Taghra</h3></div>
+          <p class="welcome-copy muted">Prepare your groceries, review your budget, and shop at your own pace.</p>
+          <details id="setup"><summary>Quick household setup</summary>
+            <label class="setting">Household size<select><option>Unknown</option><option>2 people</option><option>3 people</option></select></label>
+            <label class="setting">Shopping cadence<select><option>Unknown</option><option>Weekly</option><option>Small top-ups</option></select></label>
+            <label class="setting">Dietary restrictions<select><option>Unknown</option><option>None reported</option><option>Review restrictions</option></select></label>
+            <p class="small muted">Budget and shopping city are optional.</p>
+          </details>
+          <div class="actions">
+            <a class="btn" href="#prepare">Prepare groceries <svg class="directional" aria-hidden="true"><use href="#ic-arrow"/></svg></a>
+            <a class="link-btn" href="#manual">Start manually</a>
+            <a class="text-link center" href="#profile" data-account>Sign in</a>
+          </div>
+        </div></div>
+      </section>
+
+      <section id="home" class="screen" aria-labelledby="home-label">
+        <h2 id="home-label">Home dashboard</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><h3>Home</h3></div>
+          <a class="hero home-hero" href="#prepare">
+            <span class="main"><strong>Prepare my groceries</strong><span class="muted small">Review a suggested list based on your habits and pantry.</span></span>
+            <span class="hero-arrow"><svg class="directional" aria-hidden="true"><use href="#ic-arrow"/></svg></span>
+          </a>
+          <div class="quick-actions" aria-label="Quick actions">
+            <a class="quick-action" href="#manual"><span class="crop tint-butter"><svg aria-hidden="true"><use href="#ic-plus"/></svg></span><span>Add item</span></a>
+            <a class="quick-action" href="#pantry"><span class="crop"><svg aria-hidden="true"><use href="#ic-stock"/></svg></span><span>Pantry</span></a>
+            <a class="quick-action" href="#expenses" data-expenses="plan"><span class="crop tint-peach"><svg aria-hidden="true"><use href="#ic-receipt"/></svg></span><span>Budget</span></a>
+          </div>
+          <a class="entry resume-card" href="#list"><svg aria-hidden="true"><use href="#ic-list"/></svg><span class="main"><strong>Resume my list</strong><span class="small muted">2 planned items · 1 price missing</span></span><svg class="directional" aria-hidden="true"><use href="#ic-arrow"/></svg></a>
+        </div><nav class="bottom-nav" aria-label="Home app navigation" data-current="home"></nav></div>
+      </section>
+
+      <section id="prepare" class="screen" aria-labelledby="prepare-label">
+        <h2 id="prepare-label">Prepare groceries</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><a class="back" href="#home" aria-label="Back to Home"><svg class="directional" aria-hidden="true"><use href="#ic-back"/></svg></a><h3>Prepare groceries</h3></div>
+          <div class="surface notice"><h4>Suggested for your household</h4><p class="small">Review provisional quantities before adding items to your list.</p></div>
+          <div class="stack">
+            <a class="entry" href="#expenses" data-expenses="history"><svg aria-hidden="true"><use href="#ic-clock"/></svg><span class="main"><strong>Repeat a trip</strong><span class="small muted">Review a confirmed purchase</span></span></a>
+            <a class="entry" href="#manual"><svg aria-hidden="true"><use href="#ic-list"/></svg><span class="main"><strong>Choose items</strong><span class="small muted">Browse categories or search by name</span></span></a>
+          </div>
+          <a class="text-link" href="#welcome" data-setup>Improve estimates</a>
+          <div class="actions"><a class="btn" href="#list" data-suggestions>Review suggested items <svg class="directional" aria-hidden="true"><use href="#ic-arrow"/></svg></a></div>
+        </div></div>
+      </section>
+
+      <section id="list" class="screen" aria-labelledby="list-label">
+        <h2 id="list-label">My List and budget review</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><h3>My List</h3><a class="back" href="#manual" aria-label="Add items"><svg aria-hidden="true"><use href="#ic-plus"/></svg></a></div>
+          <div class="notice"><h4>Budget check pending</h4><p class="small">Sample limit 350 MAD · 1 item missing a price</p><a class="text-link" href="#expenses" data-expenses="plan">View price evidence</a></div>
+          <div class="rows"><div class="group-head">Vegetables</div>
+            <div class="row"><div class="main"><strong>Tomatoes</strong><span class="small muted">1 kg · Sample estimate 8 MAD</span></div><a class="quiet row-edit" href="#manual" data-edit="Tomatoes" data-amount="1" aria-label="Edit sample tomato quantity"><svg aria-hidden="true"><use href="#ic-edit"/></svg></a></div>
+            <div class="row"><div class="main"><strong>Potatoes</strong><span class="small muted">2 kg · Price missing</span></div><a class="quiet row-edit" href="#manual" data-edit="Potatoes" data-amount="2" aria-label="Edit sample potato quantity"><svg aria-hidden="true"><use href="#ic-edit"/></svg></a></div>
+          </div>
+          <details id="proposals"><summary>Review list suggestions</summary>
+            <label class="row"><input type="checkbox" id="approve-garlic"><span class="main"><strong>Garlic</strong><span class="small muted">Suggested · 1 bulb · Price missing</span></span></label>
+            <button class="inline-action" type="button" id="approve-proposal" disabled>Add selected sample item</button>
+            <p class="state-line" id="proposal-status" role="status"></p>
+            <a class="text-link" href="#pantry">Review recorded stock</a>
+          </details>
+          <div class="actions"><a class="btn" href="#shopping">Go shopping <svg class="directional" aria-hidden="true"><use href="#ic-arrow"/></svg></a></div>
+        </div><nav class="bottom-nav" aria-label="My List app navigation" data-current="list"></nav></div>
+      </section>
+
+      <section id="manual" class="screen" aria-labelledby="manual-label">
+        <h2 id="manual-label">Manual grocery entry</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><a class="back" href="#list" aria-label="Back to My List"><svg class="directional" aria-hidden="true"><use href="#ic-back"/></svg></a><h3>Add items</h3></div>
+          <label class="setting">Search groceries<input type="search" id="search" autocomplete="off" placeholder="Try tomatoes or lentils"></label>
+          <div class="rows" id="products">
+            <button class="entry" type="button" data-product="Tomatoes"><svg aria-hidden="true"><use href="#ic-plus"/></svg><span class="main">Tomatoes</span></button>
+            <button class="entry" type="button" data-product="Potatoes"><svg aria-hidden="true"><use href="#ic-plus"/></svg><span class="main">Potatoes</span></button>
+            <button class="entry" type="button" data-product="Lentils"><svg aria-hidden="true"><use href="#ic-plus"/></svg><span class="main">Lentils</span></button>
+            <button class="entry" type="button" id="custom"><svg aria-hidden="true"><use href="#ic-plus"/></svg><span class="main">Add custom item</span></button>
+          </div>
+          <form id="manual-form" class="inside" style="padding:4px 0 0;gap:8px">
+            <label class="setting">Item name<input id="item-name" value="Tomatoes" required></label>
+            <div class="field-pair">
+              <label class="setting">Quantity<input id="item-amount" type="number" min="0.01" step="0.01" value="1" inputmode="decimal" required></label>
+              <label class="setting">Unit<select><option>kg</option><option>g</option><option>each</option></select></label>
+            </div>
+            <details><summary>Details</summary><label class="setting">Notes<input placeholder="Optional"></label></details>
+            <div class="actions"><button class="btn" type="submit">Add sample item</button><p class="state-line" id="manual-status" role="status"></p></div>
+          </form>
+        </div></div>
+      </section>
+
+      <section id="shopping" class="screen" aria-labelledby="shopping-label">
+        <h2 id="shopping-label">Shopping mode</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><a class="back" href="#list" aria-label="Back to My List"><svg class="directional" aria-hidden="true"><use href="#ic-back"/></svg></a><h3>Shopping</h3></div>
+          <div class="surface confirmed">
+            <h4 id="basket-status" aria-live="polite"><svg aria-hidden="true"><use href="#ic-basket"/></svg><span id="basket-count">1 of 2 in your basket</span></h4>
+            <progress id="progress" aria-label="Items in your basket" value="1" max="2"></progress>
+            <p class="small money" id="spend-status">8 MAD recorded · sample payment</p>
+          </div>
+          <div class="rows"><div class="group-head">Vegetables</div>
+            <label class="row"><input type="checkbox" data-basket="tomatoes" checked><span class="main"><strong>Tomatoes</strong><span class="small muted">1 kg · Sample payment 8 MAD</span></span></label>
+            <label class="row"><input type="checkbox" data-basket="potatoes"><span class="main"><strong>Potatoes</strong><span class="small muted">2 kg · Payment missing</span></span></label>
+          </div>
+          <div class="actions"><a class="btn" href="#finish" id="review-link">Review and finish <svg class="directional" aria-hidden="true"><use href="#ic-arrow"/></svg></a></div>
+        </div></div>
+      </section>
+
+      <section id="finish" class="screen" aria-labelledby="finish-label">
+        <h2 id="finish-label">Confirm purchases</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><a class="back" href="#shopping" aria-label="Back to Shopping"><svg class="directional" aria-hidden="true"><use href="#ic-back"/></svg></a><h3>Review your trip</h3></div>
+          <div class="surface"><h4 id="finish-count">1 item in your basket</h4><p class="small" id="finish-spend">8 MAD in recorded sample payments.</p></div>
+          <label class="summary-switch"><input type="checkbox" checked>Remove unchanged, fully bought items from My List</label>
+          <details><summary>Optional pantry update</summary><label class="summary-switch"><input type="checkbox">Include eligible items in the sample pantry transfer</label><p class="small muted">The production review shows each proposed stock change before you confirm.</p></details>
+          <div class="actions"><button type="button" id="confirm-button" class="btn">Confirm sample purchase</button><p class="state-line" id="confirm-status" role="status"></p></div>
+        </div></div>
+      </section>
+
+      <section id="expenses" class="screen" aria-labelledby="expenses-label">
+        <h2 id="expenses-label">Expenses</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><h3>Expenses</h3></div>
+          <div class="segments" aria-label="Expense views">
+            <button type="button" data-view="overview" aria-controls="overview-view" aria-pressed="true">Overview</button>
+            <button type="button" data-view="plan" aria-controls="plan-view" aria-pressed="false">Plan</button>
+            <button type="button" data-view="history" aria-controls="history-view" aria-pressed="false">History</button>
+          </div>
+          <div class="finance-overview" id="overview-view">
+            <figure class="hero finance-card" aria-labelledby="spend-heading">
+              <figcaption><h4 id="spend-heading">Recorded this month</h4><p class="sample-label">Sample data · October 2026</p></figcaption>
+              <bdi class="money money-hero" id="overview-total">—</bdi>
+              <svg class="trend" viewBox="0 0 280 86" aria-hidden="true">
+                <path class="grid" d="M8 21h264M8 48h264M8 76h264"/>
+                <path class="area" id="trend-area"/>
+                <polyline class="stroke" id="trend-stroke"/>
+                <g id="trend-points"/>
+              </svg>
+              <div class="trend-dates" id="trend-dates" aria-hidden="true"></div>
+              <details class="chart-values"><summary>Weekly values</summary>
+                <table class="chart-table"><thead><tr><th scope="col">Week of</th><th scope="col">Recorded amount</th></tr></thead><tbody id="weekly-values"></tbody></table>
+              </details>
+            </figure>
+            <div class="breakdown">
+              <h4>Spending by category</h4>
+              <div class="breakdown-layout">
+                <div class="donut" id="category-chart" aria-hidden="true"><span id="category-total">—</span></div>
+                <ul class="legend" id="category-legend" aria-label="Sample category totals"></ul>
+              </div>
+            </div>
+          </div>
+          <div class="hero" id="plan-view" hidden>
+            <div><h4>Budget check pending</h4><p class="small muted">Sample target 350 MAD · 1 missing price</p></div>
+            <div class="surface"><strong class="money">8 MAD</strong><span class="small muted">Sample estimated subtotal · 1 of 2 items</span></div>
+            <details><summary>Tomatoes · price evidence</summary><p class="small muted">Sample user-entered observation · Marrakesh · 1 kg · 12 Nov 2026 · Unverified</p></details>
+            <a class="text-link" href="#list">Return to My List</a>
+          </div>
+          <div class="surface" id="history-view" hidden>
+            <h4>Recent purchase</h4><p class="small muted">Example trip · 8 Nov 2026</p>
+            <p class="money">220 MAD recorded · 1 missing payment</p>
+            <a class="text-link" href="#prepare">Review a repeat shop</a>
+          </div>
+        </div><nav class="bottom-nav" aria-label="Expenses app navigation" data-current="expenses"></nav></div>
+      </section>
+
+      <section id="pantry" class="screen" aria-labelledby="pantry-label">
+        <h2 id="pantry-label">Pantry</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><a class="back" href="#home" aria-label="Back to Home"><svg class="directional" aria-hidden="true"><use href="#ic-back"/></svg></a><h3>Pantry</h3></div>
+          <div class="rows">
+            <div class="row"><div class="main"><strong>Lentils</strong><span class="small muted">500 g · Confirmed 16 Nov</span></div><span class="tag">Have</span></div>
+            <div class="row"><div class="main"><strong>Olive oil</strong><span class="small muted">Quantity unknown</span></div><span class="tag">Low</span></div>
+          </div>
+          <p class="notice small">A stock record needs a recent confirmation before it can reduce your list.</p>
+          <div class="actions"><details><summary>Add stock</summary><p class="small muted">Choose a catalog or saved custom item, then record stock status, compatible units, and an optional date.</p></details></div>
+        </div></div>
+      </section>
+
+      <section id="profile" class="screen" aria-labelledby="profile-label">
+        <h2 id="profile-label">Profile and settings</h2>
+        <div class="phone"><div class="inside">
+          <div class="header"><h3>Profile</h3></div>
+          <div class="surface confirmed"><h4>Guest workspace</h4><p class="small">Your groceries are stored on this device.</p></div>
+          <details><summary>Household and shopping habits</summary><p class="small muted">Household size, shopping cadence, dietary restrictions, meals at home, and shopping source.</p><a class="text-link" href="#welcome" data-setup>Review quick setup</a></details>
+          <details><summary>Product preferences</summary><p class="small muted">Edit regularly bought, occasional, avoided, or already owned items. Unanswered choices stay unknown.</p></details>
+          <details class="peach" id="account-info"><summary>Account and privacy</summary><p class="small">In the app, you can sign in, recover your password, and review cloud privacy requests. This preview has no account connection.</p></details>
+        </div><nav class="bottom-nav" aria-label="Profile app navigation" data-current="profile"></nav></div>
+      </section>
+    </div>
+    <details class="note" id="photo-review">
+      <summary>Compare Welcome photos</summary>
+      <p><strong>Preferred for review:</strong> Sarah Chai’s sunlit wicker basket. The basket is the clearest focal point and the warm daylight better matches the pastel reference. <a href="https://www.pexels.com/photo/wicker-basket-with-vegetables-and-products-placed-on-table-in-sunny-day-7263016/">View the original on Pexels</a>.</p>
+      <p><strong>Shown in the offline preview:</strong> Jennifer Yung’s Marrakesh produce crates. This crop was already available locally. It offers specific Moroccan context and a darker, busier composition. <a href="https://unsplash.com/photos/a-group-of-boxes-full-of-vegetables-M1L57tvaoyY">View the original on Unsplash</a>.</p>
+    </details>
+    <footer class="footer">
+      <a href="TAGHRA_DESIGN_SYSTEM.md">Design system</a>
+      <a href="TAGHRA_ASSET_INVENTORY.md">Asset inventory</a>
+      <a href="TAGHRA_UX_IMPLEMENTATION_PLAN.md">Implementation plan</a>
+      <a href="TAGHRA_REFINEMENT_STATUS.md">Refinement status</a>
+      <a href="taghra-pastel-reference.png">Approved pastel reference</a>
+      <a href="https://unsplash.com/photos/a-group-of-boxes-full-of-vegetables-M1L57tvaoyY">Welcome photo by Jennifer Yung on Unsplash</a>
+      <a href="https://lucide.dev/license">Lucide and Feather credits</a>
+    </footer>
+  </main>
+  <script>
+    const copy = {
+      'Welcome and setup': ['Bienvenue et configuration', 'الترحيب والإعداد'],
+      'Welcome to': ['Bienvenue sur', 'مرحبًا بك في'],
+      'Prepare your groceries, review your budget, and shop at your own pace.': ['Préparez vos courses, vérifiez votre budget et faites vos achats à votre rythme.', 'حضّر مشترياتك وراجع ميزانيتك وتسوّق على مهلك.'],
+      'Home': ['Accueil', 'الرئيسية'], 'Home dashboard': ['Accueil', 'الصفحة الرئيسية'],
+      'My List': ['Ma liste', 'قائمتي'], 'My List and budget review': ['Ma liste et mon budget', 'قائمتي ومراجعة الميزانية'],
+      'Expenses': ['Dépenses', 'المصاريف'], 'Profile': ['Profil', 'حسابي'],
+      'Profile and settings': ['Profil et paramètres', 'الحساب والإعدادات'],
+      'Prepare groceries': ['Préparer mes courses', 'تحضير المشتريات'],
+      'Prepare my groceries': ['Préparer mes courses', 'حضّر مشترياتي'],
+      'Review a suggested list based on your habits and pantry.': ['Une liste à vérifier, selon vos habitudes et votre garde-manger.', 'راجع قائمة مقترحة بناءً على عاداتك وما لديك في المخزن.'],
+      'Quick actions': ['Accès rapides', 'إجراءات سريعة'], 'Add item': ['Ajouter', 'أضف صنفًا'],
+      'Budget': ['Budget', 'الميزانية'], 'Pantry': ['Garde-manger', 'المخزن'],
+      'Resume my list': ['Reprendre ma liste', 'متابعة قائمتي'],
+      '2 planned items · 1 price missing': ['2 articles prévus · 1 prix manquant', 'صنفان في القائمة · سعر واحد مفقود'],
+      'Start manually': ['Créer une liste manuelle', 'ابدأ بقائمة يدوية'], 'Sign in': ['Se connecter', 'تسجيل الدخول'],
+      'Quick household setup': ['Configuration rapide du foyer', 'إعداد الأسرة السريع'],
+      'Household size': ['Taille du foyer', 'عدد أفراد الأسرة'], 'Shopping cadence': ['Fréquence des courses', 'وتيرة التسوّق'],
+      'Dietary restrictions': ['Restrictions alimentaires', 'القيود الغذائية'],
+      'Unknown': ['Inconnu', 'غير معروف'], 'None reported': ['Aucune signalée', 'لم يُذكر أي قيد'],
+      '2 people': ['2 personnes', 'شخصان'], '3 people': ['3 personnes', '3 أشخاص'],
+      'Weekly': ['Chaque semaine', 'أسبوعيًا'], 'Small top-ups': ['Petits achats d’appoint', 'مشتريات تكميلية صغيرة'],
+      'Review restrictions': ['Vérifier les restrictions', 'راجع القيود'], 'Budget and shopping city are optional.': ['Le budget et la ville sont facultatifs.', 'الميزانية ومدينة التسوّق اختياريتان.'],
+      'Suggested for your household': ['Suggestions pour votre foyer', 'اقتراحات لأسرتك'],
+      'Review provisional quantities before adding items to your list.': ['Vérifiez les quantités estimées avant de les ajouter à votre liste.', 'راجع الكميات التقديرية قبل إضافة الأصناف إلى قائمتك.'],
+      'Repeat a trip': ['Reprendre des achats', 'تكرار جولة تسوّق'],
+      'Review a confirmed purchase': ['Revoir un achat confirmé', 'راجع عملية شراء مؤكدة'],
+      'Choose items': ['Choisir des articles', 'اختر الأصناف'],
+      'Browse categories or search by name': ['Parcourir les catégories ou rechercher par nom', 'تصفّح الفئات أو ابحث بالاسم'],
+      'Improve estimates': ['Affiner les estimations', 'تحسين التقديرات'],
+      'Review suggested items': ['Vérifier les articles proposés', 'راجع الأصناف المقترحة'],
+      'Budget check pending': ['Budget à vérifier', 'الميزانية قيد التحقق'],
+      'Sample limit 350 MAD · 1 item missing a price': ['Plafond fictif de 350 MAD · 1 article sans prix', 'حدّ تجريبي 350 درهمًا · صنف واحد بدون سعر'],
+      'View price evidence': ['Voir les relevés de prix', 'عرض بيانات الأسعار'],
+      'Vegetables': ['Légumes', 'خضروات'], 'Tomatoes': ['Tomates', 'طماطم'], 'Potatoes': ['Pommes de terre', 'بطاطس'],
+      '1 kg · Sample estimate 8 MAD': ['1 kg · Estimation fictive de 8 MAD', '1 كغ · تقدير تجريبي 8 دراهم'],
+      '2 kg · Price missing': ['2 kg · Prix manquant', '2 كغ · السعر مفقود'],
+      'Review list suggestions': ['Vérifier les suggestions', 'راجع الاقتراحات'],
+      'Garlic': ['Ail', 'ثوم'], 'Suggested · 1 bulb · Price missing': ['Suggestion · 1 tête · Prix manquant', 'اقتراح · رأس واحد · السعر مفقود'],
+      'Add selected sample item': ['Ajouter l’article de démonstration', 'أضف الصنف التجريبي المحدد'],
+      'Review recorded stock': ['Voir le stock enregistré', 'راجع المخزون المسجّل'],
+      'Go shopping': ['Faire les courses', 'ابدأ التسوّق'],
+      'Manual grocery entry': ['Ajout manuel', 'إدخال يدوي'], 'Add items': ['Ajouter des articles', 'أضف أصنافًا'],
+      'Search groceries': ['Rechercher un article', 'ابحث عن صنف'],
+      'Try tomatoes or lentils': ['Ex. tomates ou lentilles', 'مثل طماطم أو عدس'],
+      'Lentils': ['Lentilles', 'عدس'], 'Add custom item': ['Ajouter un article personnalisé', 'أضف صنفًا مخصصًا'],
+      'Item name': ['Nom de l’article', 'اسم الصنف'], 'Quantity': ['Quantité', 'الكمية'],
+      'Unit': ['Unité', 'الوحدة'], 'each': ['à l’unité', 'بالقطعة'], 'Details': ['Détails', 'التفاصيل'], 'Notes': ['Notes', 'ملاحظات'],
+      'Optional': ['Facultatif', 'اختياري'], 'Add sample item': ['Ajouter l’article fictif', 'أضف صنفًا تجريبيًا'],
+      'Shopping mode': ['Mode courses', 'وضع التسوّق'], 'Shopping': ['En courses', 'التسوّق'],
+      '1 kg · Sample payment 8 MAD': ['1 kg · Paiement fictif de 8 MAD', '1 كغ · دفعة تجريبية 8 دراهم'],
+      '2 kg · Payment missing': ['2 kg · Paiement manquant', '2 كغ · المبلغ المدفوع مفقود'],
+      'Review and finish': ['Vérifier et terminer', 'راجع وأنهِ التسوّق'],
+      'Confirm purchases': ['Confirmer les achats', 'تأكيد المشتريات'],
+      'Review your trip': ['Vérifier vos achats', 'راجع مشترياتك'],
+      'Remove unchanged, fully bought items from My List': ['Retirer de ma liste les articles achetés en totalité et sans modification', 'احذف من قائمتي الأصناف التي اشتريتها بالكامل ولم تُعدّل'],
+      'Optional pantry update': ['Mise à jour facultative du stock', 'تحديث اختياري للمخزون'],
+      'Include eligible items in the sample pantry transfer': ['Inclure les articles admissibles dans le transfert fictif', 'أدرج الأصناف المؤهلة في النقل التجريبي إلى المخزن'],
+      'The production review shows each proposed stock change before you confirm.': ['Dans l’application, chaque changement de stock proposé est présenté avant confirmation.', 'يعرض التطبيق كل تعديل مقترح على المخزون قبل تأكيده.'],
+      'Confirm sample purchase': ['Confirmer l’achat fictif', 'أكّد الشراء التجريبي'],
+      'Overview': ['Vue d’ensemble', 'نظرة عامة'], 'Plan': ['Budget prévu', 'الخطة'], 'History': ['Historique', 'السجل'],
+      'Expense views': ['Vues des dépenses', 'عروض المصاريف'], 'Recorded this month': ['Dépenses du mois', 'المصاريف المسجّلة هذا الشهر'],
+      'Sample data · October 2026': ['Données fictives · octobre 2026', 'بيانات تجريبية · أكتوبر 2026'],
+      'Weekly values': ['Détail par semaine', 'التفاصيل الأسبوعية'],
+      'Week of': ['Semaine du', 'الأسبوع الذي يبدأ في'], 'Recorded amount': ['Montant enregistré', 'المبلغ المسجّل'],
+      'Spending by category': ['Répartition des dépenses', 'المصاريف حسب الفئة'],
+      'Sample category totals': ['Totaux fictifs par catégorie', 'إجماليات تجريبية حسب الفئة'],
+      'Fruit & vegetables': ['Fruits et légumes', 'الفواكه والخضروات'], 'Pantry staples': ['Épicerie', 'أساسيات المخزن'],
+      'Dairy': ['Produits laitiers', 'منتجات الألبان'], 'Meat & fish': ['Viandes et poissons', 'اللحوم والأسماك'], 'Other': ['Autres', 'أخرى'],
+      'Sample target 350 MAD · 1 missing price': ['Objectif fictif de 350 MAD · 1 prix manquant', 'هدف تجريبي 350 درهمًا · سعر واحد مفقود'],
+      'Sample estimated subtotal · 1 of 2 items': ['Sous-total estimé fictif · 1 article sur 2', 'مجموع جزئي تقديري · صنف واحد من أصل اثنين'],
+      'Tomatoes · price evidence': ['Tomates · relevé de prix', 'طماطم · بيانات السعر'],
+      'Sample user-entered observation · Marrakesh · 1 kg · 12 Nov 2026 · Unverified': ['Relevé fictif saisi par l’utilisateur · Marrakech · 1 kg · 12 nov. 2026 · Non vérifié', 'رصد تجريبي من المستخدم · مراكش · 1 كغ · 12 نوفمبر 2026 · غير متحقق منه'],
+      'Return to My List': ['Revenir à ma liste', 'العودة إلى قائمتي'],
+      'Recent purchase': ['Achat récent', 'عملية شراء حديثة'], 'Example trip · 8 Nov 2026': ['Courses fictives · 8 nov. 2026', 'جولة تجريبية · 8 نوفمبر 2026'],
+      '220 MAD recorded · 1 missing payment': ['220 MAD enregistrés · 1 paiement manquant', '220 درهمًا مسجّلًا · دفعة واحدة مفقودة'],
+      'Review a repeat shop': ['Préparer une nouvelle fois ces achats', 'راجع مشتريات جولة سابقة'],
+      '500 g · Confirmed 16 Nov': ['500 g · Confirmé le 16 nov.', '500 غ · تأكّد في 16 نوفمبر'],
+      'Have': ['En stock', 'متوفر'], 'Olive oil': ['Huile d’olive', 'زيت الزيتون'],
+      'Quantity unknown': ['Quantité inconnue', 'الكمية غير معروفة'], 'Low': ['Stock faible', 'مخزون قليل'],
+      'A stock record needs a recent confirmation before it can reduce your list.': ['Le stock doit être confirmé récemment pour réduire les quantités de votre liste.', 'يجب تأكيد المخزون مؤخرًا قبل خفض الكميات في قائمتك.'],
+      'Add stock': ['Ajouter au stock', 'أضف إلى المخزون'],
+      'Choose a catalog or saved custom item, then record stock status, compatible units, and an optional date.': ['Choisissez un article du catalogue ou un article personnalisé enregistré, puis indiquez le stock, les unités compatibles et une date facultative.', 'اختر صنفًا من الدليل أو صنفًا مخصصًا محفوظًا، ثم سجّل حالة المخزون والوحدة المتوافقة وتاريخًا اختياريًا.'],
+      'Guest workspace': ['Espace invité', 'مساحة الضيف'],
+      'Your groceries are stored on this device.': ['Vos courses sont enregistrées sur cet appareil.', 'مشترياتك محفوظة على هذا الجهاز.'],
+      'Household and shopping habits': ['Foyer et habitudes d’achat', 'الأسرة وعادات التسوّق'],
+      'Household size, shopping cadence, dietary restrictions, meals at home, and shopping source.': ['Taille du foyer, fréquence des courses, restrictions alimentaires, repas à domicile et lieu d’achat.', 'عدد أفراد الأسرة ووتيرة التسوّق والقيود الغذائية والوجبات في المنزل ومكان الشراء.'],
+      'Review quick setup': ['Revoir la configuration rapide', 'راجع الإعداد السريع'],
+      'Product preferences': ['Préférences de produits', 'تفضيلات المنتجات'],
+      'Edit regularly bought, occasional, avoided, or already owned items. Unanswered choices stay unknown.': ['Modifiez les articles réguliers, occasionnels, à éviter ou déjà disponibles. Les choix sans réponse restent inconnus.', 'عدّل الأصناف المعتادة أو العرضية أو التي تتجنبها أو تملكها. تبقى الخيارات بلا إجابة غير معروفة.'],
+      'Account and privacy': ['Compte et confidentialité', 'الحساب والخصوصية'],
+      'In the app, you can sign in, recover your password, and review cloud privacy requests. This preview has no account connection.': ['Dans l’application, vous pouvez vous connecter, récupérer votre mot de passe et consulter vos demandes de confidentialité. Cet aperçu ne connecte aucun compte.', 'في التطبيق يمكنك تسجيل الدخول واستعادة كلمة المرور ومراجعة طلبات الخصوصية السحابية. المعاينة غير متصلة بأي حساب.'],
+      'Back to Home': ['Retour à l’accueil', 'العودة إلى الرئيسية'],
+      'Back to My List': ['Retour à ma liste', 'العودة إلى قائمتي'],
+      'Back to Shopping': ['Retour aux courses', 'العودة إلى التسوّق'],
+      'Edit sample tomato quantity': ['Modifier la quantité fictive de tomates', 'عدّل كمية الطماطم التجريبية'],
+      'Edit sample potato quantity': ['Modifier la quantité fictive de pommes de terre', 'عدّل كمية البطاطس التجريبية'],
+      'Items in your basket': ['Articles dans votre panier', 'الأصناف في سلّتك'],
+      'Home app navigation': ['Navigation de l’accueil', 'التنقّل في الرئيسية'],
+      'My List app navigation': ['Navigation de ma liste', 'التنقّل في قائمتي'],
+      'Expenses app navigation': ['Navigation des dépenses', 'التنقّل في المصاريف'],
+      'Profile app navigation': ['Navigation du profil', 'التنقّل في الحساب'],
+      'Crates of vegetables at a Marrakesh market': ['Caisses de légumes dans un marché de Marrakech', 'صناديق خضروات في سوق بمراكش'],
+      'Grocery photo unavailable': ['Photo des courses indisponible', 'صورة المشتريات غير متاحة'],
+      'Sample entry reviewed. No grocery record was saved.': ['Saisie fictive vérifiée. Aucun article réel n’a été enregistré.', 'تمت مراجعة الإدخال التجريبي دون حفظ أي صنف فعلي.'],
+      'Sample proposal approved. No grocery record was saved.': ['Suggestion fictive approuvée. Aucun article réel n’a été enregistré.', 'تمت الموافقة على الاقتراح التجريبي دون حفظ أي صنف فعلي.'],
+      'Sample confirmation complete. No purchase record was saved.': ['Confirmation fictive terminée. Aucun achat réel n’a été enregistré.', 'اكتمل التأكيد التجريبي دون حفظ أي عملية شراء فعلية.'],
+    };
+    const locales = { en: 'en-MA', fr: 'fr-MA', ar: 'ar-MA' };
+    const welcomePhoto = document.querySelector('.photo img');
+    const photoFallback = document.querySelector('.photo-fallback');
+    function updatePhotoFallback() {
+      const unavailable = welcomePhoto.complete && welcomePhoto.naturalWidth === 0;
+      welcomePhoto.hidden = unavailable;
+      photoFallback.hidden = !unavailable;
+    }
+    welcomePhoto.addEventListener('error', updatePhotoFallback);
+    welcomePhoto.addEventListener('load', updatePhotoFallback);
+    updatePhotoFallback();
+    let language = 'en';
+    function phrase(english) {
+      return copy[english]?.[{ en: -1, fr: 0, ar: 1 }[language]] ?? english;
+    }
+    document.getElementById('compare-photos').addEventListener('click', () => { document.getElementById('photo-review').open = true; });
+
+    const destinations = [
+      ['home', 'Home', 'home'], ['list', 'My List', 'list'],
+      ['expenses', 'Expenses', 'receipt'], ['profile', 'Profile', 'user'],
+    ];
+    for (const nav of document.querySelectorAll('.bottom-nav')) {
+      for (const [id, label, glyph] of destinations) {
+        const link = document.createElement('a');
+        link.href = '#' + id;
+        if (nav.dataset.current === id) link.setAttribute('aria-current', 'page');
+        link.innerHTML = '<svg aria-hidden="true"><use href="#ic-' + glyph + '"></use></svg><span>' + label + '</span>';
+        nav.append(link);
+      }
+    }
+    const theme = document.getElementById('theme');
+    theme.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      theme.setAttribute('aria-pressed', String(dark));
+      theme.textContent = dark ? 'Light theme' : 'Dark theme';
+    });
+    const views = [...document.querySelectorAll('[data-view]')];
+    function switchExpenses(view) {
+      for (const button of views) {
+        const selected = button.dataset.view === view;
+        button.setAttribute('aria-pressed', String(selected));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+      }
+    }
+    for (const button of views) button.addEventListener('click', () => switchExpenses(button.dataset.view));
+    for (const link of document.querySelectorAll('[data-expenses]')) link.addEventListener('click', () => switchExpenses(link.dataset.expenses));
+    for (const link of document.querySelectorAll('[data-setup]')) link.addEventListener('click', () => { document.getElementById('setup').open = true; });
+    for (const link of document.querySelectorAll('[data-account]')) link.addEventListener('click', () => { document.getElementById('account-info').open = true; });
+    for (const link of document.querySelectorAll('[data-suggestions]')) link.addEventListener('click', () => { document.getElementById('proposals').open = true; });
+    const approval = document.getElementById('approve-proposal');
+    const garlic = document.getElementById('approve-garlic');
+    garlic.addEventListener('change', () => { approval.disabled = !garlic.checked; });
+    approval.addEventListener('click', () => {
+      acknowledge('proposal-status', 'Sample proposal approved. No grocery record was saved.');
+    });
+    const search = document.getElementById('search');
+    const itemName = document.getElementById('item-name');
+    for (const link of document.querySelectorAll('[data-edit]')) link.addEventListener('click', () => {
+      itemName.value = phrase(link.dataset.edit);
+      document.getElementById('item-amount').value = link.dataset.amount;
+    });
+    const products = [...document.querySelectorAll('[data-product]')];
+    function filterProducts() {
+      const query = search.value.trim().toLowerCase();
+      for (const button of products) {
+        const name = button.dataset.product;
+        button.hidden = ![name, phrase(name)].some(label => label.toLowerCase().includes(query));
+      }
+    }
+    search.addEventListener('input', filterProducts);
+    for (const button of products) button.addEventListener('click', () => { itemName.value = phrase(button.dataset.product); itemName.focus(); });
+    document.getElementById('custom').addEventListener('click', () => { itemName.value = search.value.trim(); itemName.focus(); });
+    document.getElementById('manual-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      acknowledge('manual-status', 'Sample entry reviewed. No grocery record was saved.');
+    });
+    const basket = [...document.querySelectorAll('[data-basket]')];
+    const review = document.getElementById('review-link');
+    const confirmButton = document.getElementById('confirm-button');
+    const confirmStatus = document.getElementById('confirm-status');
+    function updateBasket() {
+      const count = basket.filter((item) => item.checked).length;
+      const priced = basket[0].checked;
+      const missing = basket[1].checked;
+      const labels = {
+        en: { basket: count + ' of 2 in your basket', finish: count + (count === 1 ? ' item in your basket' : ' items in your basket'), paid: ' in recorded sample payments', unpaid: 'No sample payment recorded', missing: '1 missing payment' },
+        fr: { basket: count + ' sur 2 dans votre panier', finish: count + (count === 1 ? ' article dans votre panier' : ' articles dans votre panier'), paid: ' de paiements fictifs enregistrés', unpaid: 'Aucun paiement fictif enregistré', missing: '1 paiement manquant' },
+        ar: { basket: count + ' من 2 في سلّتك', finish: 'عدد الأصناف في سلّتك: ' + count, paid: ' من المدفوعات التجريبية المسجّلة', unpaid: 'لا توجد مدفوعات تجريبية مسجّلة', missing: 'دفعة واحدة مفقودة' },
+      }[language];
+      const spending = priced ? money(800) + labels.paid : labels.unpaid;
+      document.getElementById('progress').value = count;
+      document.getElementById('basket-count').textContent = labels.basket;
+      document.getElementById('spend-status').textContent = spending + (missing ? ' · ' + labels.missing : '');
+      document.getElementById('finish-count').textContent = labels.finish;
+      document.getElementById('finish-spend').textContent = spending + (missing ? ' · ' + labels.missing : '');
+      confirmButton.disabled = count === 0;
+      review.setAttribute('aria-disabled', String(count === 0));
+    }
+    for (const item of basket) item.addEventListener('change', () => {
+      delete confirmStatus.dataset.feedback;
+      confirmStatus.textContent = '';
+      updateBasket();
+    });
+    review.addEventListener('click', (event) => { if (review.getAttribute('aria-disabled') === 'true') event.preventDefault(); });
+    confirmButton.addEventListener('click', () => { acknowledge('confirm-status', 'Sample confirmation complete. No purchase record was saved.'); });
+
+    function acknowledge(id, english) {
+      const element = document.getElementById(id);
+      element.dataset.feedback = english;
+      element.textContent = phrase(english);
+    }
+
+    // Each cell is fictitious confirmed spending in integer centimes,
+    // grouped by week and by category. Both charts derive from these cells.
+    const categories = [
+      ['Fruit & vegetables', '#82a46e'], ['Pantry staples', '#b2ca99'],
+      ['Dairy', '#e7c15f'], ['Meat & fish', '#dc9b80'], ['Other', '#93bbb2'],
+    ];
+    const weeks = [
+      { day: 5, cents: [9000, 4000, 3000, 3000, 2000] },
+      { day: 12, cents: [10000, 8000, 4000, 4000, 3500] },
+      { day: 19, cents: [10800, 8200, 4900, 3600, 4000] },
+      { day: 26, cents: [10000, 12000, 8000, 8000, 4000] },
+    ];
+    const sum = (values) => values.reduce((total, value) => total + value, 0);
+    function money(cents, withCurrency = true) {
+      return new Intl.NumberFormat(locales[language], {
+        ...(withCurrency ? { style: 'currency', currency: 'MAD', currencyDisplay: 'code' } : {}),
+        minimumFractionDigits: 0, maximumFractionDigits: 2,
+      }).format(cents / 100);
+    }
+
+    function renderExpenses() {
+      const weekTotals = weeks.map(week => sum(week.cents));
+      const total = sum(weekTotals);
+      const dateFormat = new Intl.DateTimeFormat(locales[language], { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const dateLabels = weeks.map(week => dateFormat.format(new Date(Date.UTC(2026, 9, week.day))));
+      document.getElementById('overview-total').textContent = money(total);
+      document.getElementById('category-total').textContent = money(total, false);
+      const baseline = 76;
+      const ceiling = Math.ceil(Math.max(...weekTotals) / 10000) * 10000;
+      const points = weekTotals.map((amount, index) => [8 + index * 88, baseline - amount * 61 / ceiling]);
+      document.getElementById('trend-stroke').setAttribute('points', points.map(point => point.join(',')).join(' '));
+      document.getElementById('trend-area').setAttribute('d', 'M8 ' + baseline + ' L' + points.map(point => point.join(' ')).join(' L') + ' L272 ' + baseline + ' Z');
+      const pointGroup = document.getElementById('trend-points');
+      pointGroup.replaceChildren(...points.map(([x, y]) => {
+        const point = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        point.setAttribute('class', 'point');
+        point.setAttribute('cx', String(x));
+        point.setAttribute('cy', String(y));
+        point.setAttribute('r', '3');
+        return point;
+      }));
+      const dates = document.getElementById('trend-dates');
+      const values = document.getElementById('weekly-values');
+      dates.replaceChildren();
+      values.replaceChildren();
+      for (const [index, date] of dateLabels.entries()) {
+        const label = document.createElement('bdi');
+        label.textContent = date;
+        dates.append(label);
+        const row = values.insertRow();
+        row.insertCell().textContent = date;
+        row.insertCell().textContent = money(weekTotals[index]);
+      }
+      const legend = document.getElementById('category-legend');
+      let start = 0;
+      const segments = [];
+      legend.replaceChildren(...categories.map(([name, color], index) => {
+        const cents = sum(weeks.map(week => week.cents[index]));
+        const end = start + cents / total * 100;
+        segments.push(color + ' ' + start + '% ' + end + '%');
+        start = end;
+        const item = document.createElement('li');
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.background = color;
+        swatch.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = phrase(name);
+        const amount = document.createElement('bdi');
+        amount.className = 'legend-value';
+        amount.textContent = money(cents);
+        item.append(swatch, label, amount);
+        return item;
+      }));
+      document.getElementById('category-chart').style.background = 'conic-gradient(' + segments.join(',') + ')';
+    }
+
+    const gallery = document.getElementById('mockups');
+    const visibleCopy = [];
+    const walker = document.createTreeWalker(gallery, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const original = node.textContent.trim();
+      if (Object.hasOwn(copy, original)) visibleCopy.push([node, original, node.textContent]);
+    }
+    const namedCopy = [];
+    for (const element of gallery.querySelectorAll('[aria-label],[alt],[placeholder]')) {
+      for (const attr of ['aria-label', 'alt', 'placeholder']) {
+        const original = element.getAttribute(attr);
+        if (Object.hasOwn(copy, original)) namedCopy.push([element, attr, original]);
+      }
+    }
+    document.getElementById('preview-language').addEventListener('change', (event) => {
+      const selectedProduct = products.find(button => itemName.value === phrase(button.dataset.product));
+      language = event.target.value;
+      gallery.lang = locales[language];
+      gallery.dir = language === 'ar' ? 'rtl' : 'ltr';
+      for (const [node, original, padded] of visibleCopy) node.textContent = padded.replace(original, phrase(original));
+      for (const [element, attr, original] of namedCopy) element.setAttribute(attr, phrase(original));
+      for (const feedback of gallery.querySelectorAll('[data-feedback]')) feedback.textContent = phrase(feedback.dataset.feedback);
+      if (selectedProduct) itemName.value = phrase(selectedProduct.dataset.product);
+      filterProducts();
+      renderExpenses();
+      updateBasket();
+    });
+    renderExpenses();
+    updateBasket();
+  </script>
+</body>
+</html>
