@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/taghra_icons.dart';
+
 const groceryDestinations = [
-  ('/shop/cart', 'Saved cart', Icons.shopping_cart_outlined),
-  ('/shop/products', 'Browse groceries', Icons.search),
-  ('/shop/pantry', 'Pantry', Icons.kitchen_outlined),
-  ('/shop/history', 'Shopping history', Icons.history),
-  ('/shop/trip', 'Active trip', Icons.shopping_bag_outlined),
-  ('/shop/profile', 'Household profile', Icons.home_outlined),
-  ('/shop/preferences', 'Saved preferences', Icons.favorite_outline),
+  ('/list', 'Saved cart', TaghraIcons.list),
+  ('/home/products', 'Browse groceries', TaghraIcons.search),
+  ('/home/pantry', 'Pantry', TaghraIcons.pantry),
+  ('/expenses/history', 'Shopping history', TaghraIcons.history),
+  ('/list/shop', 'Active trip', TaghraIcons.shopping),
+  ('/profile/household', 'Household profile', TaghraIcons.household),
+  ('/profile/preferences', 'Saved preferences', TaghraIcons.preferences),
 ];
 
 class GroceryShortcuts extends StatelessWidget {
@@ -16,7 +18,7 @@ class GroceryShortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: 'Open saved groceries',
-    icon: const Icon(Icons.menu),
+    icon: const Icon(TaghraIcons.menu),
     onSelected: (path) => context.push(path),
     itemBuilder: (_) => [
       for (final destination in groceryDestinations)

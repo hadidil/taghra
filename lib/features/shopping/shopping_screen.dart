@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme.dart';
 import '../../data/product_catalog.dart';
 import '../../domain/budget_mode.dart';
 import '../../domain/category.dart';
@@ -226,7 +225,6 @@ class _TripRow extends ConsumerWidget {
                   line.checked
                       ? Icons.check_circle
                       : Icons.radio_button_unchecked,
-                  color: TaghraColors.sage,
                 ),
                 onPressed: () => ref
                     .read(activeTripProvider.notifier)

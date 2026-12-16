@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme.dart';
 import '../../domain/category.dart';
 import '../profile/profile_providers.dart';
 import 'selected_categories.dart';
@@ -35,7 +34,14 @@ class CategoryGridScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Build my weekly groceries'),
-        actions: const [GroceryShortcuts()],
+        actions: [
+          const GroceryShortcuts(),
+          IconButton(
+            tooltip: 'Your account',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => context.push('/shop/account'),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -44,10 +50,7 @@ class CategoryGridScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Card(
                 child: ListTile(
-                  leading: const Icon(
-                    Icons.home_outlined,
-                    color: TaghraColors.sage,
-                  ),
+                  leading: const Icon(Icons.home_outlined),
                   title: const Text('Tell Taghra about your household'),
                   subtitle: const Text('Optional. Skip it and shop as usual.'),
                   trailing: const Icon(Icons.chevron_right),
@@ -128,7 +131,9 @@ class _CategoryCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: selected ? TaghraColors.sage : TaghraColors.border,
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.outlineVariant,
             width: selected ? 2 : 1,
           ),
         ),
@@ -143,13 +148,8 @@ class _CategoryCard extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(
-                      _icons[category.id],
-                      size: 30,
-                      color: TaghraColors.sage,
-                    ),
-                    if (selected)
-                      const Icon(Icons.check_circle, color: TaghraColors.sage),
+                    Icon(_icons[category.id], size: 30),
+                    if (selected) const Icon(Icons.check_circle),
                   ],
                 ),
                 const Spacer(),

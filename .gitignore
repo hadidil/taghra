@@ -46,3 +46,21 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local configuration, signing material and exported user data
+/env.json
+/.env
+/.env.*
+**/key.properties
+*.jks
+*.keystore
+*.pem
+*.p12
+*.p8
+*.sqlite
+*.sqlite3
+*.db
+/backups/
+/exports/
+/private/
+/docs/design/evidence/

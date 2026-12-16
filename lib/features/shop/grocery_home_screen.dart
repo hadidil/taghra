@@ -76,17 +76,17 @@ class GroceryHomeScreen extends ConsumerWidget {
                 child: ListTile(
                   leading: Icon(destination.$3),
                   title: Text(destination.$2),
-                  subtitle: destination.$1 == '/shop/cart'
+                  subtitle: destination.$1 == '/list'
                       ? Text('${cart.length} item(s) saved')
-                      : destination.$1 == '/shop/trip'
+                      : destination.$1 == '/list/shop'
                       ? Text(
                           trip == null
                               ? 'No trip in progress. Start from your cart.'
                               : '${trip.checkedCount} of ${trip.lines.length} in your basket. Continue your draft.',
                         )
-                      : destination.$1 == '/shop/pantry'
+                      : destination.$1 == '/home/pantry'
                       ? Text('${pantry.length} recorded items')
-                      : destination.$1 == '/shop/history'
+                      : destination.$1 == '/expenses/history'
                       ? Text('${purchases.length} confirmed trips')
                       : null,
                   onTap: () => context.push(destination.$1),
@@ -118,7 +118,7 @@ class GroceryHomeScreen extends ConsumerWidget {
           .startManualShopping();
       if (!context.mounted) return;
       if (saved) {
-        context.push('/shop/cart');
+        context.push('/list');
         return;
       }
       message = 'Use Retry in the save banner.';

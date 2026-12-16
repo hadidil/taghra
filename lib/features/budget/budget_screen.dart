@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/planning_refresh.dart';
+import '../../app/taghra_icons.dart';
 import '../../core/format.dart';
 import '../../core/money.dart';
 import '../../data/local_store.dart';
@@ -35,7 +36,16 @@ class BudgetScreen extends ConsumerWidget {
 
     return PlanningRefresh(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Grocery budget')),
+        appBar: AppBar(
+          title: const Text('Grocery budget'),
+          actions: [
+            IconButton(
+              tooltip: 'Shopping history',
+              icon: const Icon(TaghraIcons.history),
+              onPressed: () => context.push('/expenses/history'),
+            ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
           children: [

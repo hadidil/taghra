@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme.dart';
 import '../../data/product_catalog.dart';
 import '../budget/budget_providers.dart';
 import '../cart/cart_provider.dart';
@@ -47,10 +46,7 @@ class ShoppingEntryCard extends ConsumerWidget {
       child: Column(
         children: [
           ListTile(
-            leading: const Icon(
-              Icons.shopping_bag_outlined,
-              color: TaghraColors.sage,
-            ),
+            leading: const Icon(Icons.shopping_bag_outlined),
             title: Text(trip == null ? 'Start shopping' : 'Continue shopping'),
             subtitle: Text(subtitle),
             trailing: const Icon(Icons.chevron_right),
@@ -66,7 +62,7 @@ class ShoppingEntryCard extends ConsumerWidget {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.history, color: TaghraColors.sage),
+            leading: const Icon(Icons.history),
             title: const Text('Past shopping trips'),
             subtitle: Text(
               pastTrips == 0 ? 'None saved yet.' : '$pastTrips saved',

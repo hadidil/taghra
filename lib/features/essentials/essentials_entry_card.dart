@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme.dart';
 import 'essentials_providers.dart';
 
 class EssentialsEntryCard extends ConsumerWidget {
@@ -18,7 +17,7 @@ class EssentialsEntryCard extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(top: 8),
       child: ListTile(
-        leading: const Icon(Icons.checklist_outlined, color: TaghraColors.sage),
+        leading: const Icon(Icons.checklist_outlined),
         title: const Text('Smart Essentials Check'),
         subtitle: Text(
           pending == 0

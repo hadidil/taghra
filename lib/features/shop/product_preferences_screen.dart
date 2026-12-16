@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/theme.dart';
 import '../../data/product_catalog.dart';
 import '../../domain/product.dart';
 import '../../domain/product_preference.dart';
@@ -45,7 +44,7 @@ class _ProductRow extends ConsumerWidget {
         subtitle: Text(preference?.label ?? 'Not set'),
         trailing: preference == null
             ? const Icon(Icons.chevron_right)
-            : const Icon(Icons.check_circle, color: TaghraColors.sage),
+            : const Icon(Icons.check_circle),
         onTap: () => _openSheet(context, ref),
       ),
     );
@@ -69,9 +68,7 @@ class _ProductRow extends ConsumerWidget {
             for (final option in ProductPreference.values)
               ListTile(
                 title: Text(option.label),
-                trailing: option == preference
-                    ? const Icon(Icons.check, color: TaghraColors.sage)
-                    : null,
+                trailing: option == preference ? const Icon(Icons.check) : null,
                 onTap: () {
                   ref
                       .read(productPreferencesProvider.notifier)

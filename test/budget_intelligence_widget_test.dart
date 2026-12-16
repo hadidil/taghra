@@ -98,7 +98,7 @@ void main() {
       expect(find.byType(CartScreen), findsOneWidget);
       appRouter.go('/home');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Budget'));
+      await tester.tap(find.text('Expenses'));
       await tester.pumpAndSettle();
       expect(find.byType(BudgetScreen), findsOneWidget);
       expect(
